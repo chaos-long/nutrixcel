@@ -2,7 +2,7 @@ name: Deploy NutriXcel to GitHub Pages
 
 on:
   push:
-    branches: ["v2-rebuild", "main"]
+    branches: ["main"]
   workflow_dispatch:
 
 permissions:
