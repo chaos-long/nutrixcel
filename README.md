@@ -1,42 +1,42 @@
 # NutriXcel
 
-Ứng dụng web sàng lọc nguyên liệu nấu ăn và nhãn thực phẩm theo bệnh nền mạn tính, thuốc kê đơn và dị ứng cá nhân.
+Web application for screening cooking ingredients and packaged food labels against chronic health conditions, prescription medications, and personal allergies.
 
-Bản chạy trực tuyến: https://chaos-long.github.io/Website-for-meal-planning/
+Live demo: https://chaos-long.github.io/Website-for-meal-planning/
 
-Thay vì đề xuất thực đơn cố định, người dùng tự chọn món muốn nấu hoặc nhập bảng thành phần thực phẩm đóng gói. Hệ thống tách biệt lớp AI phân tích văn bản khỏi bộ luật dinh dưỡng xác định có trích dẫn nguồn (WHO, ADA, AHA, KDIGO, NKF, ACR, FDA và Viện Dinh dưỡng Quốc gia).
+Instead of prescribing fixed meal plans, users enter the dish they want to cook or the ingredient list from a packaged product. The app separates LLM-based text extraction from a deterministic nutrition rule engine with citations from WHO, ADA, AHA, KDIGO, NKF, ACR, FDA, and the Vietnam National Institute of Nutrition.
 
-## Chức năng chính
+## Features
 
-- **Kiểm duyệt món ăn (`/`)**: Nhập tên món và số khẩu phần để tách nguyên liệu, hướng dẫn nấu và phân loại thành phần theo 3 mức (Chặn, Hạn chế, An toàn) kèm gợi ý thay thế.
-- **Mô phỏng dinh dưỡng & tách nồi**: Ước tính Natri, Đường tự do, Kali, Purin, Mỡ bão hòa và Calo trước/sau khi thay nguyên liệu; gợi ý bước tách riêng phần ăn cho người bệnh khi nấu chung cho cả nhà.
-- **Tương tác thuốc - thực phẩm**: Kiểm tra 6 nhóm thuốc điều trị mạn tính phổ biến (Statin, chẹn kênh Canxi, Metformin, Warfarin/Sintrom, ACEi/ARB, Allopurinol).
-- **Hồ sơ gia đình & BMI (`/profile`)**: Lưu nhiều thành viên trong gia đình để lọc chung một bữa ăn, quản lý dị ứng và tính BMI chuẩn châu Á (IDI & WPRO), BMR/TDEE.
-- **Soi nhãn thực phẩm (`/scanner`)**: Quét phụ gia E-number/INS (phốt-pho vô cơ E338-E452, chất điều vị purin E627/E631, đường ẩn HFCS/maltodextrin) qua dán văn bản, tra mã vạch Open Food Facts hoặc đọc ảnh nhãn.
-- **Nhật ký ngân sách ngày (`/diary`)**: Cộng dồn chỉ số ăn uống trong ngày so với trần an toàn theo bệnh nền, theo dõi 7 ngày và in báo cáo mang đi tái khám.
-- **Đi chợ & mâm cơm**: Gộp tối đa 4 món trong một bữa để cảnh báo cộng dồn và tổng hợp danh sách mua hàng an toàn (Google Shopping VN, Farmers Market, Organica, Tiki, chế độ đi chợ sáng theo quầy, chia sẻ Zalo và xuất ảnh PNG).
-- **Nguồn y khoa (`/medical-sources`)**: Liệt kê toàn bộ quy tắc chặn/cảnh báo và đường dẫn tới tài liệu tham chiếu.
+- **Dish ingredient audit (`/`)**: Enter a dish name and serving count to extract ingredients and cooking steps, then classify each item into Block, Caution, or Safe with suggested substitutes.
+- **Nutrition estimator and split-cooking guide**: Estimates per-serving sodium, free sugars, potassium, purine, saturated fat, and calories before and after ingredient swaps, and identifies when to separate a portion for family members with dietary restrictions.
+- **Drug-food interactions**: Checks ingredients against 6 common chronic medication classes (Statins, Calcium Channel Blockers, Metformin, Warfarin, ACEi/ARB, and Allopurinol).
+- **Household profiles and BMI (`/profile`)**: Store multiple family members to evaluate a shared meal together, track allergies, and calculate Asian-cutoff BMI (IDI & WPRO), BMR, and TDEE.
+- **Packaged food label scanner (`/scanner`)**: Detects E-number/INS additives (inorganic phosphates E338-E452, purine flavor enhancers E627/E631, hidden sugars such as HFCS and maltodextrin) from pasted text, Open Food Facts barcodes, or label photos.
+- **Daily nutrition budget and checkup report (`/diary`)**: Aggregates daily intake against condition-specific ceilings, tracks a 7-day history, and generates a printable checkup summary.
+- **Meal tray and grocery list**: Combine up to 4 dishes in one meal to flag cumulative nutrient load and build a filtered grocery list with direct search links (Google Shopping VN, Farmers Market, Organica, Tiki), aisle grouping, Zalo share, and PNG export.
+- **Medical references (`/medical-sources`)**: Displays all active blocking/caution rules along with links to their clinical sources.
 
-## Công nghệ
+## Stack
 
 - Next.js 15 (App Router), React 19, TypeScript
 - Tailwind CSS v4, Radix UI (shadcn/ui), Zod
 - Vitest
 
-## Cài đặt và chạy cục bộ
+## Local Development
 
-Yêu cầu Node.js >= 20.
+Requires Node.js >= 20.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Mở `http://localhost:3000`.
+Open `http://localhost:3000`.
 
-### Cấu hình AI API (tùy chọn)
+### AI API Configuration (Optional)
 
-Khi không có API key, ứng dụng chạy chế độ Demo Offline với bộ món Việt và nhãn sản phẩm mẫu. Để tách nguyên liệu cho món ăn bất kỳ hoặc đọc ảnh nhãn bằng AI Vision, tạo tệp `.env.local` từ `.env.example`:
+Without an API key, the app runs in Offline Demo mode using a built-in dataset of Vietnamese dishes and sample product labels. To parse arbitrary dishes or run Vision OCR on label photos, copy `.env.example` to `.env.local`:
 
 ```bash
 cp .env.example .env.local
@@ -48,9 +48,9 @@ GEMINI_API_KEY=your_api_key
 GEMINI_MODEL=gemini-2.5-flash
 ```
 
-Cũng hỗ trợ `openai` (`OPENAI_API_KEY`) và `openrouter` (`OPENROUTER_API_KEY`), hoặc nhập key trực tiếp trong mục Cài đặt AI trên giao diện (chỉ lưu trong trình duyệt).
+Also supports `openai` (`OPENAI_API_KEY`) and `openrouter` (`OPENROUTER_API_KEY`). Keys can alternatively be entered in the AI Settings dialog in the UI (stored only in browser local storage).
 
-## Kiểm thử và build
+## Testing and Build
 
 ```bash
 npm test
@@ -59,29 +59,29 @@ npx tsc --noEmit
 npm run build
 ```
 
-## Cấu trúc mã nguồn
+## Project Structure
 
 ```text
 src/
 ├── app/
-│   ├── page.tsx                  # Khám phá & kiểm duyệt món ăn
-│   ├── scanner/page.tsx          # Soi nhãn phụ gia & mã vạch
-│   ├── diary/page.tsx            # Ngân sách ngày & báo cáo 7 ngày
-│   ├── profile/page.tsx          # Hồ sơ gia đình, bệnh nền, thuốc & BMI
-│   ├── medical-sources/page.tsx  # Toàn bộ bộ luật & nguồn trích dẫn
+│   ├── page.tsx                  # Dish search and ingredient guardrail
+│   ├── scanner/page.tsx          # Additive, barcode, and label scanner
+│   ├── diary/page.tsx            # Daily budget and 7-day checkup report
+│   ├── profile/page.tsx          # Family profiles, conditions, meds, BMI
+│   ├── medical-sources/page.tsx  # Full rule catalog and source citations
 │   └── api/
-│       ├── analyze-dish/route.ts # Tách món ăn qua AI / Demo + chạy Guardrail
-│       └── scan-label/route.ts   # Tra mã vạch Open Food Facts & AI Vision OCR
-├── components/                   # Giao diện phân theo tính năng & UI primitives
-├── hooks/                        # Quản lý trạng thái hồ sơ gia đình & nhật ký
+│       ├── analyze-dish/route.ts # Dish parsing (AI/Demo) + guardrail run
+│       └── scan-label/route.ts   # Open Food Facts lookup & Vision OCR
+├── components/                   # Feature components and UI primitives
+├── hooks/                        # Client state for profiles and diary
 └── lib/
-    ├── medical/                  # Luật bệnh nền, tương tác thuốc, phụ gia, mâm cơm
-    ├── nutrition/                # Bảng thành phần thực phẩm VN & bộ ước tính
-    ├── ai/                       # Prompt, schema và adapter đa nhà cung cấp AI
-    └── shopping/                 # Lọc giỏ hàng sạch, link tìm mua & xuất PNG
-tests/                            # Bộ unit test Vitest
+    ├── medical/                  # Condition rules, drug interactions, additives, meal tray
+    ├── nutrition/                # Vietnamese food composition table and estimator
+    ├── ai/                       # Prompts, schemas, and multi-provider adapters
+    └── shopping/                 # Filtered grocery builder, store links, PNG export
+tests/                            # Vitest unit tests
 ```
 
-## Lưu ý y khoa
+## Medical Disclaimer
 
-Thông tin trên NutriXcel chỉ mang tính hỗ trợ sàng lọc và phòng ngừa dựa trên khuyến nghị dinh dưỡng cộng đồng, không thay thế chẩn đoán hay chỉ định điều trị của bác sĩ.
+NutriXcel is intended for dietary screening and educational reference based on public clinical nutrition guidelines. It does not replace medical diagnosis or individualized physician advice.
