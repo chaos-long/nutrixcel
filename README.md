@@ -1,48 +1,33 @@
-# 🥗 NutriXcel - Health & Meal Planning Website
+# NutriXcel v2 — Sổ kiểm duyệt nguyên liệu y khoa & Tương tác thuốc
 
-[![Website Status](https://img.shields.io/website?url=http%3A%2F%2Fnutrixcel.io.vn%2F&up_message=Online&down_message=Offline&label=NutriXcel)](http://nutrixcel.io.vn/)
-[![GitHub top language](https://img.shields.io/github/languages/top/chaos-long/Website-for-meal-planning)](https://github.com/chaos-long/Website-for-meal-planning)
+Phiên bản tái thiết kế toàn diện của **NutriXcel** ([chaos-long/Website-for-meal-planning](https://github.com/chaos-long/Website-for-meal-planning)), chuyển đổi từ mô hình *đề xuất thực đơn cứng* sang **Lá chắn ngăn cản & Cảnh báo nguyên liệu theo bệnh nền và thuốc kê đơn**, tối ưu cho thói quen nấu ăn và đi chợ thực tế tại Việt Nam.
 
-A health-focused web application designed to help users calculate their nutritional needs, track their BMI, and organize their daily and weekly meal plans. 
+## Điểm cốt lõi (Vượt xa khung chat AI)
 
-🔗 **Live Demo:** [nutrixcel.io.vn](http://nutrixcel.io.vn/)
+1. **Kiến trúc 2 lớp minh bạch (Giải quyết bài toán niềm tin y khoa)**:
+   - **Lớp 1 — AI Decomposer (`/api/analyze-dish`)**: Tách bất kỳ món ăn nào người dùng nhập thành nguyên liệu, định lượng và hướng dẫn nấu (hỗ trợ Google Gemini, OpenAI, OpenRouter qua biến môi trường máy chủ + kho món Việt Demo Offline).
+   - **Lớp 2 — Bộ luật Y khoa & Tương tác Thuốc xác định (`src/lib/medical/`)**: Kiểm duyệt độc lập với AI trên **7 bệnh nền mạn tính**, **6 nhóm thuốc kê đơn** (*Statin, Amlodipine, Metformin, Warfarin, Losartan/Enalapril, Allopurinol*) và **dị ứng cá nhân**, trích dẫn trực tiếp WHO, ADA, AHA, KDIGO, NKF, ACR, FDA & Viện Dinh dưỡng Quốc gia.
+2. **Mô phỏng định lượng Trước → Sau & Đồng hồ Ngân sách Ngày (`/diary`)**:
+   - Tính định lượng `mg Natri`, `g Đường tự do`, `mg Kali`, `mg Purin`, `g Mỡ bão hòa` và `kcal` từ Bảng thành phần thực phẩm Việt Nam — thấy ngay % rủi ro giảm trực tiếp khi gạt công tắc thay thế nguyên liệu.
+   - Ghi bữa Sáng/Trưa/Tối vào **Ngân sách dinh dưỡng ngày**, cảnh báo vượt trần WHO/KDIGO và in **Phiếu báo cáo tái khám 7 ngày (Print/PDF)**.
+3. **Máy soi Nhãn thực phẩm, Phụ gia E-number & Mã vạch (`/scanner`)**:
+   - Bắt 15 tên đường ẩn (`HFCS`, `maltodextrin`, `dextrose`...), phụ gia Phốt-pho vô cơ (`E338–E452 / INS 451–452`) cho suy thận, chất điều vị Purin (`E627/E631`) cho Gout, hỗ trợ tra mã vạch miễn phí (Open Food Facts) và đọc ảnh nhãn (AI Vision).
+4. **Hồ sơ Gia đình nhiều thành viên & Mâm cơm cả nhà**:
+   - Bật lọc chung cho nhiều người trong nhà (VD: *Bố Tiểu đường + Statin* & *Mẹ Gout*), gắn rõ từng nguyên liệu kỵ ai, chỉ rõ **Điểm tách nồi** và gộp 1 danh sách đi chợ duy nhất (**Google Shopping VN, Farmers Market, Organica, Tiki, Chợ sáng + Gửi Zalo**).
 
----
+## Chạy dự án cục bộ
 
-## ✨ Features
+```bash
+npm install
+cp .env.example .env.local   # Tùy chọn: điền GEMINI_API_KEY để dùng Live AI
+npm run dev
+```
 
-* **🧮 BMI Calculator (`BMI.html`):** Users can input their height and weight to calculate their Body Mass Index and understand their health status.
-* **📅 Meal Menu Planning (`Menu.html`, `buoi.html`, `monan.html`):** Interactive meal planning tailored by mealtimes and specific dishes. 
-* **⚙️ Customizable Settings (`setting.html`):** Personalize user preferences and dietary goals.
-* **📱 Responsive UI:** Styled with custom CSS (`style_home.css`, `style_setting.css`) for an intuitive and clean user experience.
-* **🌐 Custom Domain:** Fully deployed and mapped using GitHub Pages to `nutrixcel.io.vn`.
+## Kiểm thử & Build
 
----
-
-## 🛠️ Tech Stack
-
-This project is built as a lightweight, lightning-fast static website without the need for heavy frameworks.
-
-* **HTML5:** Page structure and layout.
-* **CSS3:** Custom styles and responsive design (`style_home.css`, `style_setting.css`).
-* **JavaScript (Vanilla):** Dynamic interactions, BMI logic, and data handling (`script.js`, `script2.js`, `infor.js`).
-* **Node.js (NPM):** Used for managing potential local dev dependencies (`package.json`).
-
----
-
-## 📂 Project Structure
-
-```text
-Website-for-meal-planning/
-├── data/               # Contains local JSON/data files for food information
-├── menu_img/           # Image assets for UI and recipe pictures
-├── index.html          # Main landing page
-├── BMI.html            # BMI Calculator page
-├── Menu.html           # Core meal planning interface
-├── buoi.html           # Meal time/session structure (Vietnamese localized)
-├── monan.html          # Specific dishes/food items view
-├── setting.html        # User settings and preferences
-├── script.js           # Core JavaScript logic
-├── style_home.css      # Stylesheet for main pages
-├── CNAME               # Custom domain configuration for GitHub Pages
-└── package.json        # Node package configurations
+```bash
+npm test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
