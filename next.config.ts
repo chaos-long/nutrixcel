@@ -1,7 +1,19 @@
 import type { NextConfig } from "next";
 
+const isStaticExport = process.env.NEXT_STATIC_EXPORT === "true";
+const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  ...(isStaticExport
+    ? {
+        output: "export",
+        trailingSlash: true,
+        basePath,
+        assetPrefix: basePath || undefined,
+        images: { unoptimized: true },
+      }
+    : {}),
 };
 
 export default nextConfig;

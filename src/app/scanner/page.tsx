@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActiveConditionsBar } from "@/components/analyzer/ActiveConditionsBar";
 import { useHealthProfile } from "@/hooks/use-health-profile";
+import { scanLabelClient } from "@/lib/client-api";
 import { SAMPLE_VN_LABELS } from "@/lib/medical/additives";
 import {
   auditPackagedLabel,
@@ -83,13 +84,7 @@ export default function ScannerPage() {
     if (!code || busy) return;
     setBusy(true);
     try {
-      const res = await fetch("/api/scan-label", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "barcode", barcode: code }),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Không tìm thấy mã vạch.");
+      const data = await scanLabelClient({ mode: "barcode", barcode: code });
 
       setProductName(data.productName || `Sản phẩm ${code}`);
       setIngredientsText(
@@ -124,24 +119,17 @@ export default function ScannerPage() {
         reader.readAsDataURL(file);
       });
 
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-      if (profile.customAi.apiKey.trim()) {
-        headers["x-custom-ai-provider"] = profile.customAi.provider;
-        headers["x-custom-ai-key"] = profile.customAi.apiKey.trim();
-        if (profile.customAi.model.trim()) {
-          headers["x-custom-ai-model"] = profile.customAi.model.trim();
-        }
-      }
-
-      const res = await fetch("/api/scan-label", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({ mode: "image", imageDataUrl: dataUrl }),
+      const data = await scanLabelClient({
+        mode: "image",
+        imageDataUrl: dataUrl,
+        customAi: profile.customAi.apiKey.trim()
+          ? {
+              provider: profile.customAi.provider,
+              apiKey: profile.customAi.apiKey.trim(),
+              model: profile.customAi.model.trim() || undefined,
+            }
+          : undefined,
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Không thể đọc ảnh nhãn.");
 
       setProductName(data.productName || "Sản phẩm chụp nhãn");
       setIngredientsText(data.ingredientsText || "");

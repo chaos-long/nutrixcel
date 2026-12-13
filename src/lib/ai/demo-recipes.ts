@@ -1,3 +1,4 @@
+import { withBasePath } from "@/lib/base-path";
 import { formatScaledQuantity, normalizeVietnamese } from "@/lib/utils";
 import type { RawDishDecomposition } from "@/lib/medical/types";
 
@@ -19,56 +20,56 @@ export const FEATURED_DEMO_DISHES: FeaturedDishMeta[] = [
   {
     name: "Thịt kho tàu",
     hint: "Đường, thịt ba chỉ, nước dừa",
-    imageUrl: "/images/dishes/thit-kho-tau.jpg",
+    imageUrl: withBasePath("/images/dishes/thit-kho-tau.jpg"),
     totalMinutes: 65,
     categoryLabel: "Món kho",
   },
   {
     name: "Canh chua cá lóc",
     hint: "Có khế chua — thử với Suy thận",
-    imageUrl: "/images/dishes/canh-chua-ca-loc.jpg",
+    imageUrl: withBasePath("/images/dishes/canh-chua-ca-loc.jpg"),
     totalMinutes: 35,
     categoryLabel: "Món canh",
   },
   {
     name: "Gỏi bưởi tôm thịt",
     hint: "Thử tương tác thuốc Statin + Bưởi",
-    imageUrl: "/images/dishes/goi-buoi-tom-thit.jpg",
+    imageUrl: withBasePath("/images/dishes/goi-buoi-tom-thit.jpg"),
     totalMinutes: 30,
     categoryLabel: "Món gỏi",
   },
   {
     name: "Bún bò Huế",
     hint: "Mắm ruốc, sa tế, nước hầm xương",
-    imageUrl: "/images/dishes/bun-bo-hue.jpg",
+    imageUrl: withBasePath("/images/dishes/bun-bo-hue.jpg"),
     totalMinutes: 115,
     categoryLabel: "Món nước",
   },
   {
     name: "Phở bò tái nạm",
     hint: "Xương bò, bánh phở, nạm bò",
-    imageUrl: "/images/dishes/pho-bo.jpg",
+    imageUrl: withBasePath("/images/dishes/pho-bo.jpg"),
     totalMinutes: 140,
     categoryLabel: "Món nước",
   },
   {
     name: "Cá kho tộ",
     hint: "Tóp mỡ, nước màu đường, nước mắm",
-    imageUrl: "/images/dishes/ca-kho-to.jpg",
+    imageUrl: withBasePath("/images/dishes/ca-kho-to.jpg"),
     totalMinutes: 45,
     categoryLabel: "Món kho",
   },
   {
     name: "Gà chiên nước mắm",
     hint: "Chiên ngập dầu, da gà, đường",
-    imageUrl: "/images/dishes/ga-chien-nuoc-mam.jpg",
+    imageUrl: withBasePath("/images/dishes/ga-chien-nuoc-mam.jpg"),
     totalMinutes: 40,
     categoryLabel: "Món chiên",
   },
   {
     name: "Ức gà áp chảo bông cải xanh",
     hint: "Món chuẩn lành mạnh đối chiếu",
-    imageUrl: "/images/dishes/uc-ga-ap-chao.jpg",
+    imageUrl: withBasePath("/images/dishes/uc-ga-ap-chao.jpg"),
     totalMinutes: 30,
     categoryLabel: "Ăn lành mạnh",
   },
@@ -82,14 +83,14 @@ export function getDishImageUrl(dishName: string): string | null {
       return dish.imageUrl;
     }
   }
-  if (norm.includes("pho bo")) return "/images/dishes/pho-bo.jpg";
-  if (norm.includes("bun bo")) return "/images/dishes/bun-bo-hue.jpg";
-  if (norm.includes("canh chua")) return "/images/dishes/canh-chua-ca-loc.jpg";
-  if (norm.includes("thit kho")) return "/images/dishes/thit-kho-tau.jpg";
-  if (norm.includes("ca kho")) return "/images/dishes/ca-kho-to.jpg";
-  if (norm.includes("goi buoi")) return "/images/dishes/goi-buoi-tom-thit.jpg";
-  if (norm.includes("ga chien")) return "/images/dishes/ga-chien-nuoc-mam.jpg";
-  if (norm.includes("uc ga")) return "/images/dishes/uc-ga-ap-chao.jpg";
+  if (norm.includes("pho bo")) return withBasePath("/images/dishes/pho-bo.jpg");
+  if (norm.includes("bun bo")) return withBasePath("/images/dishes/bun-bo-hue.jpg");
+  if (norm.includes("canh chua")) return withBasePath("/images/dishes/canh-chua-ca-loc.jpg");
+  if (norm.includes("thit kho")) return withBasePath("/images/dishes/thit-kho-tau.jpg");
+  if (norm.includes("ca kho")) return withBasePath("/images/dishes/ca-kho-to.jpg");
+  if (norm.includes("goi buoi")) return withBasePath("/images/dishes/goi-buoi-tom-thit.jpg");
+  if (norm.includes("ga chien")) return withBasePath("/images/dishes/ga-chien-nuoc-mam.jpg");
+  if (norm.includes("uc ga")) return withBasePath("/images/dishes/uc-ga-ap-chao.jpg");
   return null;
 }
 

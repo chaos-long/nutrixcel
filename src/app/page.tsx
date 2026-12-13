@@ -15,6 +15,7 @@ import { NutritionImpactCard } from "@/components/analyzer/NutritionImpactCard";
 import { VerdictBanner } from "@/components/analyzer/VerdictBanner";
 import { ShoppingListPanel } from "@/components/shopping/ShoppingListPanel";
 import { useHealthProfile } from "@/hooks/use-health-profile";
+import { analyzeDishClient } from "@/lib/client-api";
 import { runMedicalGuardrail } from "@/lib/medical/guardrail-engine";
 import type { MealTrayDishEntry } from "@/lib/medical/meal-tray";
 import type {
@@ -100,38 +101,23 @@ export default function HomePage() {
     setError(null);
 
     try {
-      const headers: Record<string, string> = {
-        "Content-Type": "application/json",
-      };
-
-      if (profile.customAi.apiKey.trim()) {
-        headers["x-custom-ai-provider"] = profile.customAi.provider;
-        headers["x-custom-ai-key"] = profile.customAi.apiKey.trim();
-        if (profile.customAi.model.trim()) {
-          headers["x-custom-ai-model"] = profile.customAi.model.trim();
-        }
-      }
-
-      const res = await fetch("/api/analyze-dish", {
-        method: "POST",
-        headers,
-        body: JSON.stringify({
-          dishName: params.dishName,
-          servings: params.servings,
-          conditions: profile.conditions,
-          medications: profile.medications,
-          allergies: profile.allergies,
-          extraNotes: params.extraNotes,
-          forceDemo: profile.customAi.forceDemo,
-        }),
+      const result = await analyzeDishClient({
+        dishName: params.dishName,
+        servings: params.servings,
+        conditions: profile.conditions,
+        medications: profile.medications,
+        allergies: profile.allergies,
+        activeMembers,
+        extraNotes: params.extraNotes,
+        forceDemo: profile.customAi.forceDemo,
+        customAi: profile.customAi.apiKey.trim()
+          ? {
+              provider: profile.customAi.provider,
+              apiKey: profile.customAi.apiKey.trim(),
+              model: profile.customAi.model.trim() || undefined,
+            }
+          : undefined,
       });
-
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || "Không thể phân tích món ăn.");
-      }
-
-      const result = data as DishAnalysisResult;
       const decomposition: RawDishDecomposition = {
         dishName: result.dishName,
         servings: result.servings,

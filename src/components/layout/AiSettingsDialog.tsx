@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useHealthProfile } from "@/hooks/use-health-profile";
+import { getAiStatusClient } from "@/lib/client-api";
 import type { AiProviderId, ServerAiStatus } from "@/lib/ai/providers";
 
 const PROVIDER_OPTIONS: Array<{
@@ -66,11 +67,8 @@ export function AiSettingsDialog({ trigger }: { trigger?: React.ReactNode }) {
     setModel(profile.customAi.model);
     setForceDemo(profile.customAi.forceDemo);
 
-    fetch("/api/analyze-dish")
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: ServerAiStatus | null) => {
-        if (data) setServerStatus(data);
-      })
+    getAiStatusClient()
+      .then((data) => setServerStatus(data))
       .catch(() => {});
   }, [open, profile.customAi]);
 
