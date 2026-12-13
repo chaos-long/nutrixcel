@@ -2,7 +2,7 @@
 
 Web application for screening cooking ingredients and packaged food labels against chronic health conditions, prescription medications, and personal allergies.
 
-Live demo: https://nutrixcel.vercel.app (GitHub Pages mirror: https://chaos-long.github.io/Website-for-meal-planning/)
+Live demo: https://nutrixcel.vercel.app (GitHub Pages mirror: https://chaos-long.github.io/nutrixcel/)
 
 Instead of prescribing fixed meal plans, users enter the dish they want to cook or the ingredient list from a packaged product. The app separates LLM-based text extraction from a deterministic nutrition rule engine with citations from WHO, ADA, AHA, KDIGO, NKF, ACR, FDA, and the Vietnam National Institute of Nutrition.
 
