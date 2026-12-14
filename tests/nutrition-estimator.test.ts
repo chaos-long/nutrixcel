@@ -8,7 +8,7 @@ import {
 
 describe("Vietnamese Nutrition Estimator & Before/After Simulation", () => {
   it("quantifies dramatic sugar, saturated fat, and sodium reductions when filtering Thịt kho tàu", () => {
-    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2);
+    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2)!;
     const audited = runMedicalGuardrail({
       decomposition,
       activeConditions: ["diabetes", "hypertension", "dyslipidemia"],

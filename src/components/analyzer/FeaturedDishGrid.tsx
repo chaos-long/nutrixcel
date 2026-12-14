@@ -31,8 +31,10 @@ export function FeaturedDishGrid({
     const activeMedications = profile.medications;
     const activeAllergies = profile.allergies;
 
-    return FEATURED_DEMO_DISHES.map((dish) => {
-      const { decomposition } = findDemoDishDecomposition(dish.name, 2);
+    return FEATURED_DEMO_DISHES.flatMap((dish) => {
+      const matched = findDemoDishDecomposition(dish.name, 2);
+      if (!matched) return [];
+      const { decomposition } = matched;
       const audit = runMedicalGuardrail({
         decomposition,
         activeConditions,
@@ -46,13 +48,15 @@ export function FeaturedDishGrid({
         i.flags.some((f) => f.flagType === "medication")
       );
 
-      return {
-        ...dish,
-        blocked: audit.counts.blocked,
-        caution: audit.counts.caution,
-        verdict: audit.verdict,
-        hasMedFlag,
-      };
+      return [
+        {
+          ...dish,
+          blocked: audit.counts.blocked,
+          caution: audit.counts.caution,
+          verdict: audit.verdict,
+          hasMedFlag,
+        },
+      ];
     });
   }, [profile.conditions, profile.medications, profile.allergies]);
 

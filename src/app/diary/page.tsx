@@ -89,7 +89,9 @@ export default function DiaryPage() {
   );
 
   const handleQuickLogSample = (dishName: string, slot: MealSlot) => {
-    const { decomposition } = findDemoDishDecomposition(dishName, 2);
+    const matched = findDemoDishDecomposition(dishName, 2);
+    if (!matched) return;
+    const { decomposition } = matched;
     const audited = runMedicalGuardrail({
       decomposition,
       activeConditions: member.conditions,

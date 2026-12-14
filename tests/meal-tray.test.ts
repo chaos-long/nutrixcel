@@ -6,7 +6,7 @@ import { evaluateMealTray } from "@/lib/medical/meal-tray";
 describe("Multi-Dish Meal Tray Evaluation", () => {
   it("flags cumulative sodium risk across two salty dishes and deduplicates safe items", () => {
     const dish1 = runMedicalGuardrail({
-      decomposition: findDemoDishDecomposition("Cá kho tộ", 2).decomposition,
+      decomposition: findDemoDishDecomposition("Cá kho tộ", 2)!.decomposition,
       activeConditions: ["hypertension"],
       activeMedications: [],
       activeAllergies: [],
@@ -14,7 +14,7 @@ describe("Multi-Dish Meal Tray Evaluation", () => {
       providerLabel: "Test",
     });
     const dish2 = runMedicalGuardrail({
-      decomposition: findDemoDishDecomposition("Canh chua cá lóc", 2)
+      decomposition: findDemoDishDecomposition("Canh chua cá lóc", 2)!
         .decomposition,
       activeConditions: ["hypertension"],
       activeMedications: [],
@@ -46,7 +46,7 @@ describe("Multi-Dish Meal Tray Evaluation", () => {
 
   it("flags cumulative potassium risk for CKD / ACEi-ARB when combining coconut water + tomato dishes", () => {
     const dish1 = runMedicalGuardrail({
-      decomposition: findDemoDishDecomposition("Thịt kho tàu", 2).decomposition,
+      decomposition: findDemoDishDecomposition("Thịt kho tàu", 2)!.decomposition,
       activeConditions: ["ckd"],
       activeMedications: ["acei_arb"],
       activeAllergies: [],
@@ -54,7 +54,7 @@ describe("Multi-Dish Meal Tray Evaluation", () => {
       providerLabel: "Test",
     });
     const dish2 = runMedicalGuardrail({
-      decomposition: findDemoDishDecomposition("Canh chua cá lóc", 2)
+      decomposition: findDemoDishDecomposition("Canh chua cá lóc", 2)!
         .decomposition,
       activeConditions: ["ckd"],
       activeMedications: ["acei_arb"],

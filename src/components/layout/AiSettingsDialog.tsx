@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { Switch } from "@/components/ui/switch";
 import { useHealthProfile } from "@/hooks/use-health-profile";
+import { CURATED_DEMO_COUNT } from "@/lib/ai/demo-recipes";
 import { getAiStatusClient } from "@/lib/client-api";
 import type { AiProviderId, ServerAiStatus } from "@/lib/ai/providers";
 
@@ -30,7 +31,7 @@ const PROVIDER_OPTIONS: Array<{
   {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-2.5-flash",
+    defaultModel: "gemini-3.5-flash",
     hint: "Miễn phí Free Tier tại aistudio.google.com/apikey",
   },
   {
@@ -61,6 +62,12 @@ export function AiSettingsDialog({ trigger }: { trigger?: React.ReactNode }) {
   const [forceDemo, setForceDemo] = React.useState(profile.customAi.forceDemo);
 
   React.useEffect(() => {
+    getAiStatusClient()
+      .then((data) => setServerStatus(data))
+      .catch(() => {});
+  }, []);
+
+  React.useEffect(() => {
     if (!open) return;
     setProvider(profile.customAi.provider);
     setApiKey(profile.customAi.apiKey);
@@ -71,6 +78,11 @@ export function AiSettingsDialog({ trigger }: { trigger?: React.ReactNode }) {
       .then((data) => setServerStatus(data))
       .catch(() => {});
   }, [open, profile.customAi]);
+
+  const isLiveAiActive =
+    !profile.customAi.forceDemo &&
+    (Boolean(profile.customAi.apiKey.trim()) ||
+      Boolean(serverStatus?.hasServerKey));
 
   const handleSave = () => {
     updateCustomAi({
@@ -99,8 +111,13 @@ export function AiSettingsDialog({ trigger }: { trigger?: React.ReactNode }) {
             size="sm"
             className="h-8 gap-1.5 rounded-full text-xs text-neutral-600"
           >
+            <span
+              className={`size-1.5 rounded-full ${
+                isLiveAiActive ? "bg-emerald-500" : "bg-amber-500"
+              }`}
+            />
             <SlidersHorizontal className="size-3.5" />
-            <span>AI</span>
+            <span>{isLiveAiActive ? "Live AI" : "AI · Offline"}</span>
           </Button>
         )}
       </DialogTrigger>
@@ -143,7 +160,7 @@ export function AiSettingsDialog({ trigger }: { trigger?: React.ReactNode }) {
               Chạy chế độ Demo Offline
             </p>
             <p className="text-xs text-neutral-500">
-              Dùng kho 11 món Việt mẫu tức thì, không cần kết nối API AI.
+              Dùng kho {CURATED_DEMO_COUNT} món &amp; đồ uống chuẩn tức thì, không cần kết nối API AI.
             </p>
           </div>
           <Switch checked={forceDemo} onCheckedChange={setForceDemo} />

@@ -1,7 +1,8 @@
 "use client";
 
 import * as React from "react";
-import { AlertCircle, ArrowLeft } from "lucide-react";
+import Link from "next/link";
+import { AlertCircle, ArrowLeft, KeyRound, ScanBarcode } from "lucide-react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,28 @@ import { FeaturedDishGrid } from "@/components/analyzer/FeaturedDishGrid";
 import { IngredientAuditList } from "@/components/analyzer/IngredientAuditList";
 import { NutritionImpactCard } from "@/components/analyzer/NutritionImpactCard";
 import { VerdictBanner } from "@/components/analyzer/VerdictBanner";
+import { AiSettingsDialog } from "@/components/layout/AiSettingsDialog";
 import { ShoppingListPanel } from "@/components/shopping/ShoppingListPanel";
 import { useHealthProfile } from "@/hooks/use-health-profile";
-import { analyzeDishClient } from "@/lib/client-api";
+import {
+  analyzeDishClient,
+  AnalyzeDishClientError,
+  type AnalyzeDishErrorCode,
+} from "@/lib/client-api";
 import { runMedicalGuardrail } from "@/lib/medical/guardrail-engine";
 import type { MealTrayDishEntry } from "@/lib/medical/meal-tray";
 import type {
   DishAnalysisResult,
   RawDishDecomposition,
 } from "@/lib/medical/types";
+
+interface StructuredAnalysisError {
+  message: string;
+  code?: AnalyzeDishErrorCode;
+  dishName?: string;
+  suggestedDishes?: string[];
+  looksLikePackagedProduct?: boolean;
+}
 
 interface RawLoadedDish {
   id: string;
@@ -37,7 +51,7 @@ interface RawTrayItem extends RawLoadedDish {
 export default function HomePage() {
   const { profile, activeMembers, recordRecentDish } = useHealthProfile();
   const [loading, setLoading] = React.useState(false);
-  const [error, setError] = React.useState<string | null>(null);
+  const [error, setError] = React.useState<StructuredAnalysisError | null>(null);
   const [rawDish, setRawDish] = React.useState<RawLoadedDish | null>(null);
   const [acceptedSubstitutes, setAcceptedSubstitutes] = React.useState<
     Set<string>
@@ -120,6 +134,7 @@ export default function HomePage() {
       });
       const decomposition: RawDishDecomposition = {
         dishName: result.dishName,
+        itemType: result.itemType,
         servings: result.servings,
         prepTimeMinutes: result.prepTimeMinutes,
         cookTimeMinutes: result.cookTimeMinutes,
@@ -162,10 +177,23 @@ export default function HomePage() {
         );
       }
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : "Đã xảy ra lỗi không xác định.";
-      setError(msg);
-      toast.error(msg);
+      if (err instanceof AnalyzeDishClientError) {
+        setError({
+          message: err.message,
+          code: err.code,
+          dishName: err.dishName,
+          suggestedDishes: err.suggestedDishes,
+          looksLikePackagedProduct: err.looksLikePackagedProduct,
+        });
+        if (err.code !== "OFFLINE_DEMO_UNMATCHED") {
+          toast.error(err.message);
+        }
+      } else {
+        const msg =
+          err instanceof Error ? err.message : "Đã xảy ra lỗi không xác định.";
+        setError({ message: msg });
+        toast.error(msg);
+      }
     } finally {
       setLoading(false);
     }
@@ -209,6 +237,94 @@ export default function HomePage() {
     setRawMealTray((prev) => prev.filter((i) => i.id !== trayItemId));
   };
 
+  const renderErrorPanel = (centered = false) => {
+    if (!error) return null;
+
+    if (error.code === "OFFLINE_DEMO_UNMATCHED") {
+      return (
+        <div
+          className={`rounded-2xl border border-neutral-200 bg-neutral-50/80 p-5 sm:p-6 space-y-4 ${
+            centered ? "mx-auto max-w-3xl text-left" : ""
+          }`}
+        >
+          <div className="space-y-1.5">
+            <h3 className="text-sm sm:text-base font-bold text-neutral-900">
+              Chưa có dữ liệu chuẩn cho &ldquo;{error.dishName}&rdquo; ở chế độ
+              Demo Offline
+            </h3>
+            <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed">
+              Để đảm bảo an toàn y khoa, NutriXcel không tự đoán hay bịa nguyên
+              liệu khi chưa kết nối AI. Bạn có thể bật Live AI (dùng Google
+              Gemini key miễn phí) để phân tích bất kỳ món ăn hay đồ uống nào.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2.5">
+            <AiSettingsDialog
+              trigger={
+                <Button type="button" size="sm" className="rounded-full">
+                  <KeyRound className="size-3.5" />
+                  Bật Live AI (Gemini miễn phí)
+                </Button>
+              }
+            />
+            {error.looksLikePackagedProduct && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="rounded-full"
+              >
+                <Link href="/scanner">
+                  <ScanBarcode className="size-3.5" />
+                  Soi nhãn &amp; mã vạch sản phẩm
+                </Link>
+              </Button>
+            )}
+          </div>
+
+          {error.suggestedDishes && error.suggestedDishes.length > 0 && (
+            <div className="space-y-2 border-t border-neutral-200/70 pt-3">
+              <p className="text-xs font-medium text-neutral-500">
+                Hoặc thử nhanh món/đồ uống đã kiểm duyệt sẵn trong kho offline:
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {error.suggestedDishes.map((name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    disabled={loading}
+                    onClick={() => handleAnalyze({ dishName: name, servings: 2 })}
+                    className="rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-medium text-neutral-700 hover:border-neutral-400 hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    {name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    return (
+      <Alert
+        variant={error.code === "NON_FOOD_INPUT" ? "caution" : "blocked"}
+        className={centered ? "mx-auto max-w-3xl" : undefined}
+      >
+        <AlertCircle className="size-4" />
+        <div>
+          <AlertTitle>
+            {error.code === "NON_FOOD_INPUT"
+              ? "Đầu vào không phải món ăn hoặc đồ uống"
+              : "Không thể phân tích món ăn"}
+          </AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </div>
+      </Alert>
+    );
+  };
+
   return (
     <div className="mx-auto max-w-6xl px-4 sm:px-6">
       {!analysisResult ? (
@@ -232,15 +348,7 @@ export default function HomePage() {
             </div>
           </section>
 
-          {error && (
-            <Alert variant="blocked" className="mx-auto max-w-3xl">
-              <AlertCircle className="size-4" />
-              <div>
-                <AlertTitle>Không thể phân tích món ăn</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </div>
-            </Alert>
-          )}
+          {renderErrorPanel(true)}
 
           <FeaturedDishGrid
             onSelectDish={(name) => handleAnalyze({ dishName: name, servings: 2 })}
@@ -270,15 +378,7 @@ export default function HomePage() {
             initialDish={analysisResult.dishName}
           />
 
-          {error && (
-            <Alert variant="blocked">
-              <AlertCircle className="size-4" />
-              <div>
-                <AlertTitle>Không thể phân tích món ăn</AlertTitle>
-                <AlertDescription>{error}</AlertDescription>
-              </div>
-            </Alert>
-          )}
+          {renderErrorPanel(false)}
 
           <div className="grid gap-8 pt-2 lg:grid-cols-[1fr_360px] items-start">
             <div className="space-y-6 min-w-0">
@@ -297,10 +397,12 @@ export default function HomePage() {
                 <TabsList className="w-full justify-start">
                   <TabsTrigger value="all">Toàn bộ</TabsTrigger>
                   <TabsTrigger value="ingredients">
-                    Nguyên liệu ({analysisResult.counts.total})
+                    Thành phần ({analysisResult.counts.total})
                   </TabsTrigger>
                   <TabsTrigger value="steps">
-                    Cách nấu ({analysisResult.steps.length} bước)
+                    {analysisResult.steps.length > 0
+                      ? `Cách nấu (${analysisResult.steps.length} bước)`
+                      : "Lưu ý sử dụng"}
                   </TabsTrigger>
                 </TabsList>
 
@@ -315,6 +417,7 @@ export default function HomePage() {
                     ingredients={analysisResult.ingredients}
                     acceptedSubstitutes={acceptedSubstitutes}
                     familySplitGuide={analysisResult.familySplitGuide}
+                    itemType={analysisResult.itemType}
                   />
                 </TabsContent>
 
@@ -332,6 +435,7 @@ export default function HomePage() {
                     ingredients={analysisResult.ingredients}
                     acceptedSubstitutes={acceptedSubstitutes}
                     familySplitGuide={analysisResult.familySplitGuide}
+                    itemType={analysisResult.itemType}
                   />
                 </TabsContent>
               </Tabs>

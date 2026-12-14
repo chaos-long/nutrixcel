@@ -1515,7 +1515,1009 @@ const DEMO_RECIPES: DemoRecipeEntry[] = [
       ],
     },
   },
+  {
+    aliases: [
+      "bun dau mam tom",
+      "bun dau",
+      "bun dau thap cam",
+      "bun dau cha com",
+    ],
+    tag: "Đặc sản Hà Nội",
+    recipe: {
+      dishName: "Bún đậu mắm tôm thập cẩm",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 20,
+      cookTimeMinutes: 25,
+      summary:
+        "Mẹt bún đậu truyền thống gồm bún lá, đậu phụ chiên giòn, thịt chân giò luộc, chả cốm, rau kinh giới/tía tô/dưa leo và chén mắm tôm đánh bông với tắc, đường, ớt (không dùng tôm tươi).",
+      ingredients: [
+        {
+          id: "bdmt-1",
+          name: "Bún lá (bún tươi ép miếng)",
+          amount: 300,
+          unit: "g",
+          displayQuantity: "300g",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "bún lá tươi",
+          riskTags: ["high_gi_carb"],
+        },
+        {
+          id: "bdmt-2",
+          name: "Đậu phụ trắng chiên ngập dầu",
+          amount: 300,
+          unit: "g",
+          displayQuantity: "2 bìa lớn (300g)",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "đậu hũ trắng tươi",
+          riskTags: ["deep_fried"],
+          aiSuggestedSubstitute: {
+            name: "Đậu phụ trắng áp chảo hoặc nồi chiên không dầu",
+            purchaseQuery: "đậu hũ trắng tươi",
+            ratioHint: "Thay 1:1 (300g đậu phụ, xịt 1 thìa cà phê dầu ô-liu)",
+            cookingTip:
+              "Cắt đậu phụ miếng vuông, xịt lớp dầu ô-liu rất mỏng rồi nướng nồi chiên không dầu 180°C trong 12–15 phút để vỏ vẫn giòn mà giảm tới 80% dầu béo.",
+          },
+        },
+        {
+          id: "bdmt-3",
+          name: "Thịt chân giò heo luộc (có da & mỡ)",
+          amount: 220,
+          unit: "g",
+          displayQuantity: "220g",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "thịt chân giò heo tươi",
+          riskTags: ["red_meat", "high_saturated_fat"],
+          aiSuggestedSubstitute: {
+            name: "Thịt nạc thăn heo luộc hoặc ức gà luộc bỏ da",
+            purchaseQuery: "thịt nạc thăn heo tươi",
+            ratioHint: "Thay 1:1 (220g)",
+            cookingTip:
+              "Luộc thịt nạc với hành tím và gừng đập dập rồi thái lát mỏng ngang thớ cho mềm ngọt.",
+          },
+        },
+        {
+          id: "bdmt-4",
+          name: "Chả cốm chiên",
+          amount: 120,
+          unit: "g",
+          displayQuantity: "120g",
+          category: "protein",
+          role: "Topping truyền thống",
+          purchaseQuery: "chả cốm",
+          riskTags: ["processed_meat", "high_sodium", "deep_fried"],
+          isOptional: true,
+          aiSuggestedSubstitute: {
+            name: "Đậu phụ hấp hoặc trứng luộc (lượng vừa)",
+            purchaseQuery: "đậu hũ trắng tươi",
+            ratioHint: "Bỏ chả cốm công nghiệp hoặc thay bằng 100g đậu phụ nướng",
+            cookingTip:
+              "Chả cốm chế biến sẵn chứa nhiều muối và phụ gia phốt-pho; ưu tiên nguyên liệu tươi tự nấu.",
+          },
+        },
+        {
+          id: "bdmt-5",
+          name: "Mắm tôm nguyên chất",
+          amount: 25,
+          unit: "g",
+          displayQuantity: "2 thìa canh (25g)",
+          category: "seasoning",
+          role: "Nước chấm đặc trưng",
+          purchaseQuery: "mắm tôm",
+          riskTags: ["fermented_salty", "high_sodium", "high_purine"],
+          aiSuggestedSubstitute: {
+            name: "Nước tương giảm muối pha tỏi, chanh và chút gừng",
+            purchaseQuery: "nước tương ít muối",
+            ratioHint: "2 thìa canh nước tương ít muối pha loãng với 2 thìa nước ấm",
+            cookingTip:
+              "Nước tương giảm muối pha chút nước ấm và gừng tỏi giúp chấm bún đậu thơm ngon mà giảm mạnh natri và purin.",
+          },
+        },
+        {
+          id: "bdmt-6",
+          name: "Đường cát trắng (pha mắm tôm)",
+          amount: 15,
+          unit: "g",
+          displayQuantity: "1 thìa canh (15g)",
+          category: "seasoning",
+          role: "Cân bằng vị mắm",
+          purchaseQuery: "đường cát trắng",
+          riskTags: ["high_sugar"],
+        },
+        {
+          id: "bdmt-7",
+          name: "Quả tắc (quất) & ớt tươi",
+          amount: 25,
+          unit: "g",
+          displayQuantity: "2 quả tắc + 1 quả ớt",
+          category: "fruit",
+          role: "Tạo vị chua cay cho nước chấm",
+          purchaseQuery: "tắc tươi ớt tươi",
+          riskTags: ["acidic_irritant", "spicy_irritant"],
+          isOptional: true,
+        },
+        {
+          id: "bdmt-8",
+          name: "Dưa leo, rau kinh giới, tía tô & rau mùi",
+          amount: 200,
+          unit: "g",
+          displayQuantity: "200g",
+          category: "vegetable",
+          role: "Rau sống ăn kèm",
+          purchaseQuery: "dưa leo rau kinh giới tía tô",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Luộc thịt chân giò và sơ chế rau sống",
+          instruction:
+            "Rửa sạch thịt chân giò, buộc gọn rồi luộc chín khoảng 25 phút với vài lát gừng, vớt ngâm nước lạnh cho giòn rồi thái lát mỏng. Nhặt rửa sạch rau kinh giới, tía tô và cắt lát dưa leo.",
+          relatedIngredientIds: ["bdmt-3", "bdmt-8"],
+        },
+        {
+          stepNumber: 2,
+          title: "Chiên đậu phụ và chả cốm",
+          instruction:
+            "Cắt đậu phụ miếng vuông vừa ăn, chiên vàng giòn các mặt cùng chả cốm rồi vớt ra giấy thấm dầu.",
+          relatedIngredientIds: ["bdmt-2", "bdmt-4"],
+        },
+        {
+          stepNumber: 3,
+          title: "Pha mắm tôm chấm",
+          instruction:
+            "Cho mắm tôm ra chén, thêm đường cát, vắt nước cốt tắc và đánh mạnh tay đến khi nổi bọt trắng mịn, thêm ớt cắt lát.",
+          relatedIngredientIds: ["bdmt-5", "bdmt-6", "bdmt-7"],
+        },
+        {
+          stepNumber: 4,
+          title: "Trình bày mẹt bún đậu",
+          instruction:
+            "Cắt bún lá thành miếng vừa ăn, xếp lên mẹt cùng đậu phụ, thịt luộc, chả cốm, dưa leo và rau thơm; dọn kèm chén nước chấm.",
+          relatedIngredientIds: ["bdmt-1", "bdmt-2", "bdmt-3", "bdmt-4", "bdmt-8"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: ["bun cha", "bun cha ha noi", "bun cha nuong"],
+    tag: "Đặc sản Hà Nội",
+    recipe: {
+      dishName: "Bún chả Hà Nội",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 25,
+      cookTimeMinutes: 20,
+      summary:
+        "Thịt ba chỉ và chả băm nướng than thơm lừng, ăn kèm bún tươi, dưa góp đu đủ cà rốt, rau sống và nước mắm pha chua ngọt.",
+      ingredients: [
+        {
+          id: "bchn-1",
+          name: "Thịt ba chỉ heo nướng",
+          amount: 250,
+          unit: "g",
+          displayQuantity: "250g",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "thịt ba chỉ heo tươi",
+          riskTags: ["red_meat", "high_saturated_fat"],
+          aiSuggestedSubstitute: {
+            name: "Thịt nạc vai lọc mỡ hoặc ức gà nướng mật thảo mộc",
+            purchaseQuery: "thịt nạc vai heo tươi",
+            ratioHint: "Thay 1:1 (250g)",
+            cookingTip: "Nướng bằng nồi chiên không dầu để tránh khói cháy khét và giảm mỡ bão hòa.",
+          },
+        },
+        {
+          id: "bchn-2",
+          name: "Thịt nạc vai băm làm chả viên",
+          amount: 150,
+          unit: "g",
+          displayQuantity: "150g",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "thịt nạc vai băm",
+          riskTags: ["red_meat"],
+        },
+        {
+          id: "bchn-3",
+          name: "Bún tươi sợi nhỏ",
+          amount: 350,
+          unit: "g",
+          displayQuantity: "350g",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "bún tươi",
+          riskTags: ["high_gi_carb"],
+        },
+        {
+          id: "bchn-4",
+          name: "Đường cát trắng (ướp thịt & pha nước chấm)",
+          amount: 30,
+          unit: "g",
+          displayQuantity: "2 thìa canh (30g)",
+          category: "seasoning",
+          role: "Gia vị tạo ngọt",
+          purchaseQuery: "đường cát trắng",
+          riskTags: ["high_sugar"],
+        },
+        {
+          id: "bchn-5",
+          name: "Nước mắm nguyên chất",
+          amount: 35,
+          unit: "ml",
+          displayQuantity: "2.5 thìa canh (35ml)",
+          category: "seasoning",
+          role: "Gia vị mặn",
+          purchaseQuery: "nước mắm",
+          riskTags: ["high_sodium"],
+        },
+        {
+          id: "bchn-6",
+          name: "Giấm gạo, tỏi & ớt tươi",
+          amount: 30,
+          unit: "ml",
+          displayQuantity: "2 thìa canh giấm + tỏi ớt",
+          category: "seasoning",
+          role: "Pha nước chấm & dưa góp",
+          purchaseQuery: "giấm gạo tỏi ớt",
+          riskTags: ["acidic_irritant", "spicy_irritant"],
+        },
+        {
+          id: "bchn-7",
+          name: "Đu đủ xanh, cà rốt & rau sống ăn kèm",
+          amount: 250,
+          unit: "g",
+          displayQuantity: "250g",
+          category: "vegetable",
+          role: "Rau sống & dưa góp",
+          purchaseQuery: "rau sống xà lách cà rốt",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Ướp thịt miếng và nặn chả viên",
+          instruction:
+            "Thái lát mỏng thịt ba chỉ, trộn thịt băm với hành tỏi băm, nước mắm và đường cát; nặn chả viên dẹt và ướp 20 phút.",
+          relatedIngredientIds: ["bchn-1", "bchn-2", "bchn-4", "bchn-5"],
+        },
+        {
+          stepNumber: 2,
+          title: "Nướng chả chín vàng",
+          instruction:
+            "Nướng thịt và chả viên trên bếp than hoặc nồi chiên không dầu ở 180°C khoảng 12–15 phút đến khi vàng thơm, tránh để cháy cạnh.",
+          relatedIngredientIds: ["bchn-1", "bchn-2"],
+        },
+        {
+          stepNumber: 3,
+          title: "Pha nước chấm ấm và dưa góp",
+          instruction:
+            "Đun ấm hỗn hợp nước lọc, nước mắm, đường và giấm gạo; thả đu đủ xanh và cà rốt thái mỏng vào ngâm, thêm tỏi ớt băm.",
+          relatedIngredientIds: ["bchn-4", "bchn-5", "bchn-6", "bchn-7"],
+        },
+        {
+          stepNumber: 4,
+          title: "Dọn kèm bún và rau sống",
+          instruction:
+            "Cho thịt nướng vào bát nước chấm ấm, dọn kèm bún tươi và đĩa rau sống rửa sạch.",
+          relatedIngredientIds: ["bchn-3", "bchn-7"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: [
+      "com tam",
+      "com tam suon bi cha",
+      "com suon bi cha",
+      "com suon nuong",
+    ],
+    tag: "Món cơm phổ biến",
+    recipe: {
+      dishName: "Cơm tấm sườn bì chả",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 25,
+      cookTimeMinutes: 30,
+      summary:
+        "Đĩa cơm tấm Sài Gòn đầy đặn với sườn cốt lết nướng mật ong, chả trứng hấp, mỡ hành, đồ chua và nước mắm chua ngọt.",
+      ingredients: [
+        {
+          id: "ct-1",
+          name: "Gạo tấm trắng (cơm tấm)",
+          amount: 240,
+          unit: "g",
+          displayQuantity: "240g gạo (2 đĩa cơm)",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "gạo tấm",
+          riskTags: ["high_gi_carb"],
+        },
+        {
+          id: "ct-2",
+          name: "Sườn cốt lết heo",
+          amount: 300,
+          unit: "g",
+          displayQuantity: "2 miếng (300g)",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "sườn cốt lết heo tươi",
+          riskTags: ["red_meat", "high_saturated_fat"],
+        },
+        {
+          id: "ct-3",
+          name: "Trứng gà & thịt băm làm chả trứng",
+          amount: 140,
+          unit: "g",
+          displayQuantity: "2 quả trứng + 40g thịt băm",
+          category: "protein",
+          role: "Topping",
+          purchaseQuery: "trứng gà tươi",
+          riskTags: ["high_cholesterol"],
+        },
+        {
+          id: "ct-4",
+          name: "Mật ong & đường cát trắng (ướp sườn & nước mắm)",
+          amount: 30,
+          unit: "g",
+          displayQuantity: "2 thìa canh (30g)",
+          category: "seasoning",
+          role: "Gia vị tạo ngọt",
+          purchaseQuery: "đường cát trắng",
+          riskTags: ["high_sugar"],
+        },
+        {
+          id: "ct-5",
+          name: "Nước mắm & dầu hào",
+          amount: 30,
+          unit: "ml",
+          displayQuantity: "2 thìa canh (30ml)",
+          category: "seasoning",
+          role: "Gia vị mặn",
+          purchaseQuery: "nước mắm",
+          riskTags: ["high_sodium"],
+        },
+        {
+          id: "ct-6",
+          name: "Mỡ heo / dầu làm mỡ hành",
+          amount: 25,
+          unit: "ml",
+          displayQuantity: "25ml",
+          category: "oil_fat",
+          role: "Mỡ hành rưới cơm",
+          purchaseQuery: "dầu ăn thực vật",
+          riskTags: ["high_saturated_fat"],
+        },
+        {
+          id: "ct-7",
+          name: "Dưa leo, cà chua & đồ chua củ cải cà rốt",
+          amount: 150,
+          unit: "g",
+          displayQuantity: "150g",
+          category: "vegetable",
+          role: "Rau ăn kèm",
+          purchaseQuery: "dưa leo cà chua tươi",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Nấu cơm tấm và ướp sườn cốt lết",
+          instruction:
+            "Vo nhẹ gạo tấm và nấu chín tơi. Dần nhẹ sườn cốt lết, ướp với hành tỏi băm, nước mắm, dầu hào và đường/mật ong trong 20 phút.",
+          relatedIngredientIds: ["ct-1", "ct-2", "ct-4", "ct-5"],
+        },
+        {
+          stepNumber: 2,
+          title: "Hấp chả trứng và nướng sườn",
+          instruction:
+            "Trộn trứng với thịt băm, mộc nhĩ, bún tàu rồi hấp chín 15 phút. Nướng sườn ở 180°C khoảng 12–15 phút cho vàng thơm.",
+          relatedIngredientIds: ["ct-2", "ct-3"],
+        },
+        {
+          stepNumber: 3,
+          title: "Làm mỡ hành, pha nước mắm và dọn đĩa",
+          instruction:
+            "Phi nóng dầu/mỡ tưới lên hành lá cắt nhỏ. Pha nước mắm chua ngọt rồi bày cơm, sườn nướng, chả trứng, dưa leo và đồ chua ra đĩa.",
+          relatedIngredientIds: ["ct-4", "ct-5", "ct-6", "ct-7"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: [
+      "banh mi thit",
+      "banh mi thap cam",
+      "banh mi pate",
+      "banh mi sai gon",
+      "banh mi",
+    ],
+    tag: "Món ăn sáng phổ biến",
+    recipe: {
+      dishName: "Bánh mì thịt thập cẩm",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 5,
+      summary:
+        "Ổ bánh mì giòn kẹp pate gan, chả lụa, thịt nguội, bơ trứng gà, dưa leo, ngò rí, đồ chua và tương ớt.",
+      ingredients: [
+        {
+          id: "bm-1",
+          name: "Bánh mì trắng ổ giòn",
+          amount: 180,
+          unit: "g",
+          displayQuantity: "2 ổ (180g)",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "bánh mì ổ",
+          riskTags: ["high_gi_carb", "high_sodium"],
+        },
+        {
+          id: "bm-2",
+          name: "Pate gan heo",
+          amount: 40,
+          unit: "g",
+          displayQuantity: "40g",
+          category: "protein",
+          role: "Nhân bánh mì",
+          purchaseQuery: "pate gan",
+          riskTags: ["organ_meat", "high_saturated_fat", "high_phosphorus", "high_sodium"],
+        },
+        {
+          id: "bm-3",
+          name: "Chả lụa & thịt nguội",
+          amount: 100,
+          unit: "g",
+          displayQuantity: "100g",
+          category: "protein",
+          role: "Nhân chính",
+          purchaseQuery: "chả lụa",
+          riskTags: ["processed_meat", "high_sodium", "high_phosphorus"],
+        },
+        {
+          id: "bm-4",
+          name: "Sốt bơ trứng gà (mayonnaise)",
+          amount: 25,
+          unit: "g",
+          displayQuantity: "25g",
+          category: "oil_fat",
+          role: "Sốt béo",
+          purchaseQuery: "sốt mayonnaise",
+          riskTags: ["high_saturated_fat", "high_cholesterol"],
+        },
+        {
+          id: "bm-5",
+          name: "Nước tương & tương ớt",
+          amount: 20,
+          unit: "ml",
+          displayQuantity: "20ml",
+          category: "seasoning",
+          role: "Gia vị rưới",
+          purchaseQuery: "tương ớt nước tương",
+          riskTags: ["high_sodium", "spicy_irritant"],
+        },
+        {
+          id: "bm-6",
+          name: "Dưa leo, ngò rí & đồ chua cà rốt củ cải",
+          amount: 90,
+          unit: "g",
+          displayQuantity: "90g",
+          category: "vegetable",
+          role: "Rau kẹp bánh mì",
+          purchaseQuery: "dưa leo ngò rí tươi",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Nướng giòn bánh mì và cắt nhân",
+          instruction:
+            "Làm nóng lại bánh mì cho giòn vỏ, rạch dọc thân bánh. Thái lát mỏng chả lụa, thịt nguội và dưa leo.",
+          relatedIngredientIds: ["bm-1", "bm-3", "bm-6"],
+        },
+        {
+          stepNumber: 2,
+          title: "Phết sốt và kẹp nhân",
+          instruction:
+            "Phết pate gan và sốt bơ trứng lên ruột bánh, xếp chả lụa, thịt nguội, dưa leo, đồ chua và ngò rí, rưới nước tương cùng tương ớt.",
+          relatedIngredientIds: ["bm-2", "bm-3", "bm-4", "bm-5", "bm-6"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: [
+      "redbull",
+      "red bull",
+      "nuoc tang luc redbull",
+      "nuoc tang luc red bull",
+      "bo huc",
+      "nuoc tang luc bo huc",
+      "nuoc tang luc",
+    ],
+    tag: "Đồ uống đóng lon",
+    recipe: {
+      dishName: "Nước tăng lực Red Bull (lon 250ml)",
+      itemType: "beverage_packaged",
+      servings: 1,
+      prepTimeMinutes: 0,
+      cookTimeMinutes: 0,
+      summary:
+        "Đồ uống tăng lực đóng lon (không chứa thịt bò hay thành phần động vật). Mỗi lon 250ml chứa khoảng 27g đường tinh luyện, 80mg caffeine, 1000mg taurine, natri và vitamin nhóm B.",
+      ingredients: [
+        {
+          id: "rb-1",
+          name: "Đường sucrose & glucose (đường tinh luyện)",
+          amount: 27,
+          unit: "g",
+          displayQuantity: "27g (~6.5 thìa cà phê đường)",
+          category: "seasoning",
+          role: "Chất tạo ngọt chính",
+          purchaseQuery: "đường tinh luyện",
+          riskTags: ["high_sugar"],
+          aiSuggestedSubstitute: {
+            name: "Nước lọc lạnh hoặc nước khoáng chanh không đường",
+            purchaseQuery: "nước khoáng không đường",
+            ratioHint: "Thay 1 lon 250ml bằng 1 ly nước khoáng/trà không đường",
+            cookingTip:
+              "Nếu cần tỉnh táo, chọn nước lọc lạnh hoặc trà xanh nhạt không đường để tránh đường huyết tăng vọt.",
+          },
+        },
+        {
+          id: "rb-2",
+          name: "Caffeine",
+          amount: 80,
+          unit: "mg",
+          displayQuantity: "80mg / lon 250ml",
+          category: "other",
+          role: "Chất kích thích tỉnh táo",
+          purchaseQuery: "nước tăng lực",
+          riskTags: ["caffeine"],
+        },
+        {
+          id: "rb-3",
+          name: "Chất điều chỉnh độ axit (Axit citric E330) & Natri citrat (E331)",
+          amount: 0.5,
+          unit: "g",
+          displayQuantity: "~200mg natri + axit citric",
+          category: "seasoning",
+          role: "Điều vị & bảo quản",
+          purchaseQuery: "nước lọc tinh khiết",
+          riskTags: ["high_sodium", "acidic_irritant"],
+        },
+        {
+          id: "rb-4",
+          name: "Taurine & Inositol",
+          amount: 1000,
+          unit: "mg",
+          displayQuantity: "1000mg taurine + 50mg inositol",
+          category: "other",
+          role: "Axit amin bổ sung",
+          purchaseQuery: "nước lọc tinh khiết",
+          riskTags: [],
+        },
+        {
+          id: "rb-5",
+          name: "Vitamin nhóm B (B3, B5, B6, B12) & Nước tinh khiết",
+          amount: 250,
+          unit: "ml",
+          displayQuantity: "250ml nền nước",
+          category: "other",
+          role: "Nền đồ uống",
+          purchaseQuery: "nước lọc tinh khiết",
+          riskTags: [],
+        },
+      ],
+      steps: [],
+    },
+  },
+  {
+    aliases: [
+      "tra sua",
+      "tra sua tran chau",
+      "tra sua tran chau duong den",
+      "bubble tea",
+      "milk tea",
+    ],
+    tag: "Đồ uống pha chế",
+    recipe: {
+      dishName: "Trà sữa trân châu đường đen (ly 500ml)",
+      itemType: "drink_prepared",
+      servings: 1,
+      prepTimeMinutes: 5,
+      cookTimeMinutes: 10,
+      summary:
+        "Đồ uống phổ biến gồm trà đen/ô-long pha bột kem béo, sữa đặc, siro đường đen và trân châu bột năng; hàm lượng đường tự do và chất béo bão hòa cao.",
+      ingredients: [
+        {
+          id: "ts-1",
+          name: "Siro đường đen & đường cát",
+          amount: 35,
+          unit: "g",
+          displayQuantity: "35g (~8 thìa cà phê đường)",
+          category: "seasoning",
+          role: "Tạo ngọt chính",
+          purchaseQuery: "siro đường đen",
+          riskTags: ["high_sugar"],
+        },
+        {
+          id: "ts-2",
+          name: "Trân châu bột năng nấu đường đen",
+          amount: 70,
+          unit: "g",
+          displayQuantity: "70g",
+          category: "starch",
+          role: "Topping tinh bột",
+          purchaseQuery: "trân châu đường đen",
+          riskTags: ["high_gi_carb", "high_sugar"],
+          aiSuggestedSubstitute: {
+            name: "Hạt chia hoặc thạch nha đam không đường",
+            purchaseQuery: "hạt chia hữu cơ",
+            ratioHint: "Thay trân châu bằng 1 thìa hạt chia ngâm nở",
+            cookingTip: "Hạt chia bổ sung chất xơ giúp làm chậm hấp thu đường.",
+          },
+        },
+        {
+          id: "ts-3",
+          name: "Bột kem béo thực vật / Sữa nguyên kem & sữa đặc",
+          amount: 120,
+          unit: "ml",
+          displayQuantity: "120ml",
+          category: "dairy",
+          role: "Tạo độ béo ngậy",
+          purchaseQuery: "sữa đặc bột kem béo",
+          riskTags: ["high_saturated_fat", "full_fat_dairy", "high_sugar"],
+          aiSuggestedSubstitute: {
+            name: "Sữa tươi tách béo không đường hoặc sữa hạnh nhân không đường",
+            purchaseQuery: "sữa tươi tách béo không đường",
+            ratioHint: "Thay 1:1 (120ml)",
+            cookingTip: "Dùng sữa tươi tách béo không đường thay cho bột kem béo và sữa đặc.",
+          },
+        },
+        {
+          id: "ts-4",
+          name: "Cốt trà đen / trà ô-long đặc (chứa caffeine)",
+          amount: 200,
+          unit: "ml",
+          displayQuantity: "200ml (~50mg caffeine)",
+          category: "other",
+          role: "Nền trà",
+          purchaseQuery: "trà ô long túi lọc",
+          riskTags: ["caffeine"],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Ủ trà và nấu trân châu",
+          instruction:
+            "Ủ trà đen hoặc ô-long với nước nóng 5 phút rồi lọc bã. Luộc trân châu chín mềm và trộn với siro đường đen.",
+          relatedIngredientIds: ["ts-1", "ts-2", "ts-4"],
+        },
+        {
+          stepNumber: 2,
+          title: "Pha trà sữa và thêm đá",
+          instruction:
+            "Khuấy tan bột kem béo/sữa đặc vào cốt trà nóng, cho đá viên và trân châu vào ly rồi thưởng thức.",
+          relatedIngredientIds: ["ts-1", "ts-2", "ts-3", "ts-4"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: [
+      "ca phe sua da",
+      "ca phe sua",
+      "bac xiu",
+      "vietnamese iced coffee",
+      "coffee",
+    ],
+    tag: "Đồ uống pha chế",
+    recipe: {
+      dishName: "Cà phê sữa đá (ly 250ml)",
+      itemType: "drink_prepared",
+      servings: 1,
+      prepTimeMinutes: 5,
+      cookTimeMinutes: 0,
+      summary:
+        "Cà phê phin đậm vị pha cùng sữa đặc có đường và đá viên; chứa lượng caffeine và đường tự do đáng kể.",
+      ingredients: [
+        {
+          id: "cf-1",
+          name: "Cà phê phin đậm (chứa caffeine)",
+          amount: 60,
+          unit: "ml",
+          displayQuantity: "60ml (~100mg caffeine)",
+          category: "other",
+          role: "Nền cà phê",
+          purchaseQuery: "cà phê rang xay nguyên chất",
+          riskTags: ["caffeine"],
+        },
+        {
+          id: "cf-2",
+          name: "Sữa đặc có đường",
+          amount: 40,
+          unit: "g",
+          displayQuantity: "2.5 thìa canh (40g)",
+          category: "dairy",
+          role: "Tạo ngọt và béo",
+          purchaseQuery: "sữa đặc có đường",
+          riskTags: ["high_sugar", "full_fat_dairy", "high_saturated_fat"],
+          aiSuggestedSubstitute: {
+            name: "Sữa tươi tách béo không đường (hoặc sữa hạt không đường)",
+            purchaseQuery: "sữa tươi tách béo không đường",
+            ratioHint: "Thay 40g sữa đặc bằng 60ml sữa tươi tách béo không đường",
+            cookingTip: "Giữ được vị béo nhẹ kiểu latte mà cắt bỏ gần như toàn bộ đường tinh luyện.",
+          },
+        },
+        {
+          id: "cf-3",
+          name: "Đá viên tinh khiết",
+          amount: 120,
+          unit: "g",
+          displayQuantity: "120g",
+          category: "other",
+          role: "Làm lạnh",
+          purchaseQuery: "nước lọc tinh khiết",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Pha cà phê phin",
+          instruction:
+            "Tráng phin bằng nước sôi, cho bột cà phê vào ủ 1 phút rồi châm nước nóng để cà phê nhỏ giọt chậm.",
+          relatedIngredientIds: ["cf-1"],
+        },
+        {
+          stepNumber: 2,
+          title: "Khuấy sữa đặc và thêm đá",
+          instruction:
+            "Khuấy đều cốt cà phê nóng với sữa đặc, sau đó cho đá viên vào ly.",
+          relatedIngredientIds: ["cf-1", "cf-2", "cf-3"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: [
+      "hainanese chicken rice",
+      "chicken rice",
+      "com ga hai nam",
+      "com ga singapore",
+    ],
+    tag: "Ẩm thực Singapore / Đông Nam Á",
+    recipe: {
+      dishName: "Cơm gà Hải Nam (Hainanese Chicken Rice)",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 20,
+      cookTimeMinutes: 40,
+      summary:
+        "Món cơm gà nổi tiếng của Singapore với gà luộc mềm có da, cơm nấu nước luộc gà và mỡ gà thơm mùi gừng tỏi, ăn kèm dưa leo và sốt gừng ớt.",
+      ingredients: [
+        {
+          id: "hcr-1",
+          name: "Đùi gà có da luộc",
+          amount: 350,
+          unit: "g",
+          displayQuantity: "350g",
+          category: "protein",
+          role: "Nguyên liệu chính",
+          purchaseQuery: "đùi gà tươi",
+          riskTags: ["high_saturated_fat"],
+          aiSuggestedSubstitute: {
+            name: "Ức gà phi lê bỏ da luộc gừng",
+            purchaseQuery: "ức gà phi lê không da",
+            ratioHint: "Thay 1:1 (350g ức gà bỏ da)",
+            cookingTip: "Luộc lửa nhỏ liu riu rồi ngâm nước đá giúp thịt ức gà vẫn mềm mọng dù không có da.",
+          },
+        },
+        {
+          id: "hcr-2",
+          name: "Gạo trắng nấu mỡ gà & nước luộc gà",
+          amount: 220,
+          unit: "g",
+          displayQuantity: "220g gạo (2 phần cơm)",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "gạo trắng thơm",
+          riskTags: ["high_gi_carb", "high_saturated_fat"],
+        },
+        {
+          id: "hcr-3",
+          name: "Mỡ gà / Dầu mè phi thơm",
+          amount: 20,
+          unit: "g",
+          displayQuantity: "20g",
+          category: "oil_fat",
+          role: "Nấu cơm thơm béo",
+          purchaseQuery: "dầu mè",
+          riskTags: ["high_saturated_fat"],
+        },
+        {
+          id: "hcr-4",
+          name: "Nước tương đậm & nước tương nhạt (xì dầu)",
+          amount: 25,
+          unit: "ml",
+          displayQuantity: "25ml",
+          category: "seasoning",
+          role: "Nước sốt chan gà",
+          purchaseQuery: "nước tương",
+          riskTags: ["high_sodium"],
+        },
+        {
+          id: "hcr-5",
+          name: "Sốt ớt tỏi gừng cay",
+          amount: 25,
+          unit: "g",
+          displayQuantity: "25g",
+          category: "seasoning",
+          role: "Nước chấm đặc trưng",
+          purchaseQuery: "gừng tươi ớt tươi tỏi tươi",
+          riskTags: ["spicy_irritant", "acidic_irritant", "high_sodium"],
+          isOptional: true,
+        },
+        {
+          id: "hcr-6",
+          name: "Dưa leo, gừng tươi, tỏi & lá dứa",
+          amount: 160,
+          unit: "g",
+          displayQuantity: "160g",
+          category: "vegetable",
+          role: "Rau ăn kèm & tạo hương",
+          purchaseQuery: "dưa leo gừng tươi tỏi tươi",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Luộc gà với gừng và hành lá",
+          instruction:
+            "Đun sôi nước với gừng đập dập và hành lá, hạ lửa nhỏ luộc gà chín tới 25 phút rồi ngâm nước lạnh để da săn và thịt mọng.",
+          relatedIngredientIds: ["hcr-1", "hcr-6"],
+        },
+        {
+          stepNumber: 2,
+          title: "Nấu cơm thơm với nước luộc gà",
+          instruction:
+            "Phi thơm tỏi gừng với mỡ gà, đảo sơ gạo rồi cho nước luộc gà cùng lá dứa vào nấu chín tơi.",
+          relatedIngredientIds: ["hcr-2", "hcr-3", "hcr-6"],
+        },
+        {
+          stepNumber: 3,
+          title: "Chặt gà, rưới nước tương và dọn kèm sốt",
+          instruction:
+            "Chặt gà xếp lên đĩa dưa leo, rưới nước tương pha dầu mè và dùng nóng với cơm cùng sốt ớt gừng.",
+          relatedIngredientIds: ["hcr-1", "hcr-4", "hcr-5", "hcr-6"],
+        },
+      ],
+    },
+  },
+  {
+    aliases: ["laksa", "singapore laksa", "katong laksa", "bun ca ri laksa"],
+    tag: "Ẩm thực Singapore / Đông Nam Á",
+    recipe: {
+      dishName: "Bún cà ri Laksa Singapore (Katong Laksa)",
+      itemType: "cooked_dish",
+      servings: 2,
+      prepTimeMinutes: 20,
+      cookTimeMinutes: 30,
+      summary:
+        "Món bún nước đậm đà đặc trưng Singapore với nước cốt dừa béo, tôm, chả cá, đậu phụ chiên, bún sợi dày và sốt ớt tôm khô (laksa paste).",
+      ingredients: [
+        {
+          id: "lk-1",
+          name: "Nước cốt dừa béo",
+          amount: 250,
+          unit: "ml",
+          displayQuantity: "250ml",
+          category: "oil_fat",
+          role: "Nền nước dùng béo",
+          purchaseQuery: "nước cốt dừa",
+          riskTags: ["coconut_cream", "high_saturated_fat"],
+          aiSuggestedSubstitute: {
+            name: "Sữa tươi tách béo không đường pha nhẹ nước dùng rau củ",
+            purchaseQuery: "sữa tươi tách béo không đường",
+            ratioHint: "Thay 250ml nước cốt dừa bằng 200ml nước dùng + 50ml sữa tách béo",
+            cookingTip: "Giảm đáng kể chất béo bão hòa mà nước súp vẫn có độ sánh dịu.",
+          },
+        },
+        {
+          id: "lk-2",
+          name: "Tôm tươi & sò huyết",
+          amount: 180,
+          unit: "g",
+          displayQuantity: "180g",
+          category: "protein",
+          role: "Đạm hải sản chính",
+          purchaseQuery: "tôm sú tươi",
+          riskTags: ["shellfish_seafood", "high_purine", "high_cholesterol"],
+        },
+        {
+          id: "lk-3",
+          name: "Chả cá lát & đậu phụ chiên (tau pok)",
+          amount: 140,
+          unit: "g",
+          displayQuantity: "140g",
+          category: "protein",
+          role: "Topping",
+          purchaseQuery: "chả cá đậu hũ chiên",
+          riskTags: ["processed_meat", "high_sodium", "deep_fried"],
+        },
+        {
+          id: "lk-4",
+          name: "Sốt gia vị Laksa (tôm khô, mắm tôm, ớt, sả, nghệ)",
+          amount: 50,
+          unit: "g",
+          displayQuantity: "50g",
+          category: "seasoning",
+          role: "Cốt gia vị cay mặn",
+          purchaseQuery: "sốt cà ri laksa",
+          riskTags: ["spicy_irritant", "high_sodium", "fermented_salty", "shellfish_seafood"],
+        },
+        {
+          id: "lk-5",
+          name: "Bún gạo sợi dày (thick bee hoon)",
+          amount: 300,
+          unit: "g",
+          displayQuantity: "300g",
+          category: "starch",
+          role: "Tinh bột chính",
+          purchaseQuery: "bún tươi sợi to",
+          riskTags: ["high_gi_carb"],
+        },
+        {
+          id: "lk-6",
+          name: "Giá đỗ & rau răm (laksa leaves)",
+          amount: 100,
+          unit: "g",
+          displayQuantity: "100g",
+          category: "vegetable",
+          role: "Rau ăn kèm",
+          purchaseQuery: "giá đỗ rau răm tươi",
+          riskTags: [],
+        },
+      ],
+      steps: [
+        {
+          stepNumber: 1,
+          title: "Xào thơm sốt Laksa và nấu nước cốt dừa",
+          instruction:
+            "Xào thơm sốt Laksa khoảng 3 phút, thêm nước lọc nấu sôi rồi hạ nhỏ lửa cho nước cốt dừa vào khuấy đều tránh tách béo.",
+          relatedIngredientIds: ["lk-1", "lk-4"],
+        },
+        {
+          stepNumber: 2,
+          title: "Chín tôm, chả cá và đậu phụ chiên",
+          instruction:
+            "Cho đậu phụ chiên, chả cá thái lát và tôm tươi vào nồi nước dùng nấu vừa chín tới trong 4–5 phút.",
+          relatedIngredientIds: ["lk-2", "lk-3"],
+        },
+        {
+          stepNumber: 3,
+          title: "Trụng bún và hoàn thiện tô Laksa",
+          instruction:
+            "Trụng bún sợi dày và giá đỗ xếp ra tô, chan nước súp Laksa nóng cùng hải sản, rắc rau răm thái nhỏ lên trên.",
+          relatedIngredientIds: ["lk-5", "lk-6"],
+        },
+      ],
+    },
+  },
 ];
+
+export const CURATED_DEMO_COUNT = DEMO_RECIPES.length;
 
 function scaleDemoRecipe(
   recipe: RawDishDecomposition,
@@ -1538,199 +2540,166 @@ function scaleDemoRecipe(
   };
 }
 
+function matchesTokenPhrase(haystack: string, phrase: string): boolean {
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`, "i").test(haystack);
+}
+
 /**
- * Matches a dish name against the offline demo library,
- * or synthesizes a reasonable Vietnamese home-cooked template for unknown dishes when no AI key is configured.
+ * Strictly matches a dish or beverage name against the curated offline library.
+ * Returns null if unmatched — NEVER fabricates synthetic meat/seafood ingredients.
  */
 export function findDemoDishDecomposition(
   dishName: string,
   servings: number
-): { decomposition: RawDishDecomposition; exactMatch: boolean } {
+): { decomposition: RawDishDecomposition; exactMatch: true } | null {
   const normInput = normalizeVietnamese(dishName);
+  if (!normInput) return null;
 
-  // 1. Exact or substring alias match
+  // 1. Exact alias or dishName match (highest precision)
+  for (const entry of DEMO_RECIPES) {
+    const normDish = normalizeVietnamese(entry.recipe.dishName);
+    if (normInput === normDish || entry.aliases.some((a) => normInput === a)) {
+      return {
+        decomposition: scaleDemoRecipe(entry.recipe, servings),
+        exactMatch: true,
+      };
+    }
+  }
+
+  // 2. Multi-word alias contained on word boundaries inside input (e.g. "thịt kho tàu trứng cút")
+  let bestPhraseEntry: DemoRecipeEntry | null = null;
+  let bestPhraseLen = 0;
   for (const entry of DEMO_RECIPES) {
     for (const alias of entry.aliases) {
+      const aliasTokens = alias.split(" ").filter(Boolean);
       if (
-        normInput === alias ||
-        normInput.includes(alias) ||
-        alias.includes(normInput)
+        aliasTokens.length >= 2 &&
+        matchesTokenPhrase(normInput, alias) &&
+        alias.length > bestPhraseLen
       ) {
-        return {
-          decomposition: scaleDemoRecipe(entry.recipe, servings),
-          exactMatch: true,
-        };
+        bestPhraseEntry = entry;
+        bestPhraseLen = alias.length;
       }
     }
   }
-
-  // 2. Token overlap score
-  const inputTokens = new Set(
-    normInput.split(" ").filter((t) => t.length >= 2)
-  );
-  let bestEntry: DemoRecipeEntry | null = null;
-  let bestScore = 0;
-
-  for (const entry of DEMO_RECIPES) {
-    const candidateTokens = new Set(
-      normalizeVietnamese(
-        `${entry.recipe.dishName} ${entry.aliases.join(" ")}`
-      ).split(" ")
-    );
-    let overlap = 0;
-    for (const tok of inputTokens) {
-      if (candidateTokens.has(tok)) overlap += 1;
-    }
-    if (overlap >= 2 && overlap > bestScore) {
-      bestScore = overlap;
-      bestEntry = entry;
-    }
-  }
-
-  if (bestEntry) {
+  if (bestPhraseEntry) {
     return {
-      decomposition: scaleDemoRecipe(bestEntry.recipe, servings),
+      decomposition: scaleDemoRecipe(bestPhraseEntry.recipe, servings),
       exactMatch: true,
     };
   }
 
-  // 3. Fallback template for custom dishes when running without an AI key
-  const factor = servings / 2;
-  const isSpicyOrFried =
-    normInput.includes("chien") ||
-    normInput.includes("ran") ||
-    normInput.includes("cay") ||
-    normInput.includes("sa te");
-  const isSeafood =
-    normInput.includes("tom") ||
-    normInput.includes("muc") ||
-    normInput.includes("hai san") ||
-    normInput.includes("cua");
-  const isSweet =
-    normInput.includes("che") ||
-    normInput.includes("banh") ||
-    normInput.includes("ngot") ||
-    normInput.includes("kho");
+  // 3. High-confidence token overlap (requires >= 2 matching tokens AND >= 60% coverage of input)
+  const inputTokens = Array.from(
+    new Set(normInput.split(" ").filter((t) => t.length >= 2))
+  );
+  if (inputTokens.length >= 2) {
+    let bestEntry: DemoRecipeEntry | null = null;
+    let bestScore = 0;
 
-  const fallbackIngredients: RawDishDecomposition["ingredients"] = [
-    isSeafood
-      ? {
-          id: "fb-1",
-          name: "Tôm tươi & hải sản tổng hợp",
-          amount: Math.round(250 * factor),
-          unit: "g",
-          displayQuantity: `${Math.round(250 * factor)}g`,
-          category: "protein",
-          role: "Nguyên liệu chính",
-          purchaseQuery: "tôm tươi làm sạch",
-          riskTags: ["shellfish_seafood", "high_purine", "high_cholesterol"],
-        }
-      : {
-          id: "fb-1",
-          name: "Thịt heo / thịt chính theo món",
-          amount: Math.round(300 * factor),
-          unit: "g",
-          displayQuantity: `${Math.round(300 * factor)}g`,
-          category: "protein",
-          role: "Nguyên liệu chính",
-          purchaseQuery: "thịt nạc heo tươi",
-          riskTags: ["red_meat"],
-        },
-    {
-      id: "fb-2",
-      name: "Rau xanh theo mùa (cải thìa / bông cải)",
-      amount: Math.round(200 * factor),
-      unit: "g",
-      displayQuantity: `${Math.round(200 * factor)}g`,
-      category: "vegetable",
-      role: "Rau ăn kèm",
-      purchaseQuery: "cải thìa tươi",
-      riskTags: [],
-    },
-    {
-      id: "fb-3",
-      name: "Nước mắm & hạt nêm",
-      amount: Math.round(20 * factor),
-      unit: "ml",
-      displayQuantity: `${Math.round(20 * factor)}ml`,
-      category: "seasoning",
-      role: "Gia vị mặn",
-      purchaseQuery: "nước mắm",
-      riskTags: ["high_sodium"],
-    },
-    {
-      id: "fb-4",
-      name: "Hành tím & tỏi tươi",
-      amount: Math.round(25 * factor),
-      unit: "g",
-      displayQuantity: `${Math.round(25 * factor)}g`,
-      category: "vegetable",
-      role: "Tạo hương thơm",
-      purchaseQuery: "hành tím tỏi tươi",
-      riskTags: [],
-    },
-  ];
+    for (const entry of DEMO_RECIPES) {
+      const candidateTokens = new Set(
+        normalizeVietnamese(
+          `${entry.recipe.dishName} ${entry.aliases.join(" ")}`
+        )
+          .split(" ")
+          .filter((t) => t.length >= 2)
+      );
+      let overlap = 0;
+      for (const tok of inputTokens) {
+        if (candidateTokens.has(tok)) overlap += 1;
+      }
+      const coverage = overlap / inputTokens.length;
+      if (overlap >= 2 && coverage >= 0.6 && overlap > bestScore) {
+        bestScore = overlap;
+        bestEntry = entry;
+      }
+    }
 
-  if (isSweet) {
-    fallbackIngredients.push({
-      id: "fb-5",
-      name: "Đường cát trắng",
-      amount: Math.round(20 * factor),
-      unit: "g",
-      displayQuantity: `${Math.round(20 * factor)}g`,
-      category: "seasoning",
-      role: "Tạo ngọt",
-      purchaseQuery: "đường cát trắng",
-      riskTags: ["high_sugar"],
-    });
+    if (bestEntry) {
+      return {
+        decomposition: scaleDemoRecipe(bestEntry.recipe, servings),
+        exactMatch: true,
+      };
+    }
   }
 
-  if (isSpicyOrFried) {
-    fallbackIngredients.push({
-      id: "fb-6",
-      name: "Dầu ăn chiên rán & ớt tươi",
-      amount: Math.round(60 * factor),
-      unit: "ml",
-      displayQuantity: `${Math.round(60 * factor)}ml + 1 quả ớt`,
-      category: "oil_fat",
-      role: "Chiên / tạo cay",
-      purchaseQuery: "dầu ăn thực vật",
-      riskTags: ["deep_fried", "spicy_irritant"],
-    });
-  }
+  return null;
+}
 
-  return {
-    exactMatch: false,
-    decomposition: {
-      dishName: dishName.trim(),
-      servings,
-      prepTimeMinutes: 15,
-      cookTimeMinutes: 25,
-      summary: `Bản tách nguyên liệu mô phỏng offline cho "${dishName.trim()}". Để tách chính xác 100% mọi món ăn bất kỳ, hãy thêm GEMINI_API_KEY (miễn phí) trong .env.local hoặc mục Cài đặt AI.`,
-      ingredients: fallbackIngredients,
-      steps: [
-        {
-          stepNumber: 1,
-          title: "Sơ chế nguyên liệu sạch",
-          instruction:
-            "Rửa sạch nguyên liệu chính và rau xanh, cắt miếng vừa ăn và để ráo nước.",
-          relatedIngredientIds: ["fb-1", "fb-2", "fb-4"],
-        },
-        {
-          stepNumber: 2,
-          title: "Ướp và chế biến chính",
-          instruction:
-            "Phi thơm hành tỏi, chế biến nguyên liệu chính cùng gia vị nêm theo phương pháp hấp, luộc, kho nhạt hoặc áp chảo ít dầu.",
-          relatedIngredientIds: fallbackIngredients.map((i) => i.id),
-        },
-        {
-          stepNumber: 3,
-          title: "Hoàn thiện cùng rau xanh",
-          instruction:
-            "Kết hợp rau xanh chín tới để bổ sung chất xơ và dùng nóng.",
-          relatedIngredientIds: ["fb-2"],
-        },
-      ],
-    },
-  };
+const PACKAGED_PRODUCT_CUES = [
+  "redbull",
+  "red bull",
+  "sting",
+  "monster",
+  "coca",
+  "coke",
+  "pepsi",
+  "sprite",
+  "fanta",
+  "7up",
+  "number 1",
+  "warrior",
+  "revive",
+  "aquarius",
+  "c2",
+  "o long tea",
+  "tra xanh khong do",
+  "dr thanh",
+  "nuoc ngot",
+  "nuoc tang luc",
+  "soda",
+  "energy drink",
+  "oreo",
+  "snack",
+  "bim bim",
+  "banh quy",
+  "keo",
+  "socola",
+  "chocolate",
+  "mi goi",
+  "hao hao",
+  "omachi",
+  "indomie",
+  "sua hop",
+  "milo",
+  "ovaltine",
+  "yakult",
+  "xuc xich",
+  "do hop",
+];
+
+/**
+ * Heuristic to suggest the Label Scanner (/scanner) when an unmatched query
+ * looks like a branded beverage or packaged grocery item.
+ */
+export function detectLikelyPackagedProduct(query: string): boolean {
+  const norm = normalizeVietnamese(query);
+  return PACKAGED_PRODUCT_CUES.some((cue) => matchesTokenPhrase(norm, cue));
+}
+
+/**
+ * Returns up to `limit` curated dish/drink names relevant to an unmatched query.
+ */
+export function getDemoSuggestions(query: string, limit = 6): string[] {
+  const inputTokens = new Set(
+    normalizeVietnamese(query)
+      .split(" ")
+      .filter((t) => t.length >= 2)
+  );
+
+  const scored = DEMO_RECIPES.map((entry, idx) => {
+    const tokens = new Set(
+      normalizeVietnamese(`${entry.recipe.dishName} ${entry.aliases.join(" ")}`).split(" ")
+    );
+    let overlap = 0;
+    for (const tok of inputTokens) {
+      if (tokens.has(tok)) overlap += 1;
+    }
+    return { name: entry.recipe.dishName, overlap, idx };
+  });
+
+  scored.sort((a, b) => (b.overlap !== a.overlap ? b.overlap - a.overlap : a.idx - b.idx));
+  return scored.slice(0, limit).map((s) => s.name);
 }

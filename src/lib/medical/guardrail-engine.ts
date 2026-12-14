@@ -82,7 +82,8 @@ function evaluateRuleMatch(
   normalizedName: string,
   rawCombinedName: string
 ): "lexicon" | "risk_tag" | "both" | null {
-  if (isExcludedByPhrase(normalizedName, rule.excludeKeywords)) {
+  const normalizedIngredientNameOnly = normalizeVietnamese(ingredient.name);
+  if (isExcludedByPhrase(normalizedIngredientNameOnly, rule.excludeKeywords)) {
     return null;
   }
 
@@ -539,26 +540,46 @@ export function runMedicalGuardrail(params: {
     activeMedications.length > 0 ||
     activeAllergies.length > 0;
 
+  const itemType = decomposition.itemType ?? "cooked_dish";
+  const isBeverageOrPackaged =
+    itemType === "beverage_packaged" || itemType === "drink_prepared";
+  const actionVerb = isBeverageOrPackaged ? "sử dụng" : "nấu";
+  const itemNoun =
+    itemType === "beverage_packaged"
+      ? "sản phẩm đóng gói này"
+      : itemType === "drink_prepared"
+        ? "đồ uống này"
+        : "món này";
+
   let verdict: DishVerdict = "safe";
-  let verdictHeadline = "Phù hợp để nấu theo hồ sơ hiện tại";
+  let verdictHeadline = `Phù hợp để ${actionVerb} theo hồ sơ hiện tại`;
   let verdictSummary = !hasAnyProtection
     ? "Chưa chọn bệnh nền, thuốc kê đơn hoặc dị ứng. Bật các mục ở thanh trên để áp dụng bộ lọc."
-    : "Không phát hiện nguyên liệu chống chỉ định hay tương tác thuốc với hồ sơ đã chọn.";
+    : "Không phát hiện thành phần chống chỉ định hay tương tác thuốc với hồ sơ đã chọn.";
 
   if (blocked >= 2 || (blocked >= 1 && (caution >= 2 || hasMedInteraction))) {
     verdict = "high_risk";
     verdictHeadline = hasMedInteraction
-      ? `Phát hiện tương tác thuốc / chống chỉ định — Đã chặn ${blocked} nguyên liệu`
-      : `Rủi ro cao — Đã chặn ${blocked} nguyên liệu`;
-    verdictSummary = `Công thức gốc chứa ${blocked} nguyên liệu cần bỏ và ${caution} nguyên liệu cần giảm lượng. Toàn bộ mục chặn đã bị loại khỏi danh sách đi chợ.`;
+      ? `Phát hiện tương tác thuốc / chống chỉ định — Đã chặn ${blocked} thành phần`
+      : `Rủi ro cao — Đã chặn ${blocked} thành phần`;
+    verdictSummary =
+      itemType === "beverage_packaged"
+        ? `Thành phần chứa ${blocked} mục chống chỉ định và ${caution} mục cần lưu ý với hồ sơ của bạn. Không nên sử dụng trực tiếp sản phẩm đóng gói này.`
+        : `Công thức gốc chứa ${blocked} nguyên liệu cần bỏ và ${caution} nguyên liệu cần giảm lượng. Toàn bộ mục chặn đã bị loại khỏi danh sách đi chợ.`;
   } else if (blocked >= 1) {
     verdict = "needs_modification";
-    verdictHeadline = `Cần bỏ hoặc thay thế ${blocked} nguyên liệu`;
-    verdictSummary = `Bạn vẫn có thể nấu món này bằng cách loại bỏ hoặc bật nguyên liệu thay thế cho ${blocked} mục bị chặn bên dưới.`;
+    verdictHeadline =
+      itemType === "beverage_packaged"
+        ? `Không khuyến khích dùng — Chứa ${blocked} thành phần bị chặn`
+        : `Cần bỏ hoặc thay thế ${blocked} nguyên liệu`;
+    verdictSummary =
+      itemType === "beverage_packaged"
+        ? `Sản phẩm đóng gói chứa ${blocked} thành phần không phù hợp với bệnh nền hiện tại; hãy chọn phiên bản không đường/ít natri hoặc đồ uống thay thế an toàn hơn.`
+        : `Bạn vẫn có thể ${actionVerb} ${itemNoun} bằng cách loại bỏ hoặc bật nguyên liệu thay thế cho ${blocked} mục bị chặn bên dưới.`;
   } else if (caution >= 1) {
     verdict = "needs_modification";
-    verdictHeadline = `Có thể nấu — Lưu ý giảm lượng ${caution} nguyên liệu`;
-    verdictSummary = `Không có thành phần chống chỉ định tuyệt đối; cần điều chỉnh định lượng hoặc cách sơ chế ở ${caution} mục đánh dấu vàng.`;
+    verdictHeadline = `Có thể ${actionVerb} — Lưu ý giảm lượng ${caution} thành phần`;
+    verdictSummary = `Không có thành phần chống chỉ định tuyệt đối; cần kiểm soát khẩu phần ở ${caution} mục đánh dấu vàng.`;
   }
 
   const adaptedSteps = buildAdaptedSteps(decomposition, audited);
@@ -566,11 +587,10 @@ export function runMedicalGuardrail(params: {
     activeMembers && activeMembers.length > 1
       ? activeMembers.map((m) => m.name)
       : [];
-  const familySplitGuide = buildFamilySplitGuide(
-    adaptedSteps,
-    audited,
-    memberNames
-  );
+  const familySplitGuide =
+    itemType === "beverage_packaged" || adaptedSteps.length === 0
+      ? null
+      : buildFamilySplitGuide(adaptedSteps, audited, memberNames);
 
   const citationMap = new Map<string, MedicalCitation>();
   for (const ing of audited) {
@@ -591,6 +611,7 @@ export function runMedicalGuardrail(params: {
 
   return {
     dishName: decomposition.dishName,
+    itemType,
     servings: decomposition.servings,
     prepTimeMinutes: decomposition.prepTimeMinutes,
     cookTimeMinutes: decomposition.cookTimeMinutes,

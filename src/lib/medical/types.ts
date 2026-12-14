@@ -53,6 +53,13 @@ export type IngredientCategory =
   | "fruit"
   | "other";
 
+export type ItemType =
+  | "cooked_dish"
+  | "beverage_packaged"
+  | "drink_prepared"
+  | "raw_food"
+  | "non_food";
+
 export interface MedicalCitation {
   id: string;
   organization: string;
@@ -143,6 +150,8 @@ export interface RawRecipeStep {
 
 export interface RawDishDecomposition {
   dishName: string;
+  itemType?: ItemType;
+  rejectionReason?: string;
   servings: number;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
@@ -204,6 +213,7 @@ export type DishVerdict = "safe" | "needs_modification" | "high_risk";
 
 export interface DishAnalysisResult {
   dishName: string;
+  itemType: ItemType;
   servings: number;
   prepTimeMinutes: number;
   cookTimeMinutes: number;

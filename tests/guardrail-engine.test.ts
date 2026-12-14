@@ -9,7 +9,7 @@ import type { RawIngredient } from "@/lib/medical/types";
 
 describe("Medical Guardrail Engine", () => {
   it("blocks starfruit (khế) as critical neurotoxin and cautions tomato for CKD on Canh chua cá lóc", () => {
-    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2);
+    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: ["ckd"],
@@ -31,7 +31,7 @@ describe("Medical Guardrail Engine", () => {
   });
 
   it("handles comorbid conditions (diabetes + hypertension + dyslipidemia) on Thịt kho tàu", () => {
-    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 4);
+    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 4)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: ["diabetes", "hypertension", "dyslipidemia"],
@@ -60,7 +60,7 @@ describe("Medical Guardrail Engine", () => {
   });
 
   it("blocks shellfish, shrimp paste, and bone broth for Gout", () => {
-    const { decomposition } = findDemoDishDecomposition("Bún bò Huế", 2);
+    const { decomposition } = findDemoDishDecomposition("Bún bò Huế", 2)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: ["gout"],
@@ -121,7 +121,7 @@ describe("Medical Guardrail Engine", () => {
     const { decomposition } = findDemoDishDecomposition(
       "Ức gà áp chảo bông cải xanh",
       2
-    );
+    )!;
     const healthyResult = runMedicalGuardrail({
       decomposition,
       activeConditions: [
@@ -140,7 +140,7 @@ describe("Medical Guardrail Engine", () => {
   });
 
   it("annotates recipe steps that reference blocked or caution ingredients", () => {
-    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2);
+    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: ["ckd"],
@@ -212,7 +212,7 @@ describe("Medical Guardrail Engine", () => {
   });
 
   it("blocks grapefruit for Statin/CCB and alcohol for Metformin, and cautions Vitamin K for Warfarin", () => {
-    const { decomposition } = findDemoDishDecomposition("Gỏi bưởi tôm thịt", 2);
+    const { decomposition } = findDemoDishDecomposition("Gỏi bưởi tôm thịt", 2)!;
     const statinResult = runMedicalGuardrail({
       decomposition,
       activeConditions: [],
@@ -261,7 +261,7 @@ describe("Medical Guardrail Engine", () => {
   });
 
   it("generates a Family Split-Cooking guide when dish has hold-back seasonings", () => {
-    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2);
+    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: ["hypertension", "diabetes"],

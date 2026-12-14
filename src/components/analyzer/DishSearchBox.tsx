@@ -25,6 +25,10 @@ export function DishSearchBox({
   const [showNotes, setShowNotes] = React.useState(false);
   const [extraNotes, setExtraNotes] = React.useState("");
 
+  React.useEffect(() => {
+    setDishName(initialDish);
+  }, [initialDish]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!dishName.trim() || loading) return;
@@ -45,7 +49,7 @@ export function DishSearchBox({
             type="text"
             value={dishName}
             onChange={(e) => setDishName(e.target.value)}
-            placeholder="Nhập món muốn nấu (VD: Thịt kho tàu, Bún chả...)"
+            placeholder="Nhập món ăn hoặc đồ uống (VD: Bún đậu mắm tôm, Thịt kho tàu, Red Bull...)"
             className="h-11 w-full bg-transparent pl-10 pr-3 text-sm sm:text-base text-neutral-900 placeholder:text-neutral-400 focus:outline-none disabled:opacity-50"
             disabled={loading}
             aria-label="Tên món ăn muốn nấu"

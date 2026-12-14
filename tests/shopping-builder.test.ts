@@ -13,7 +13,7 @@ import {
 
 describe("Safe Shopping Builder & Live-Verified Links", () => {
   it("never includes blocked ingredients in the shopping list or Zalo/text export", () => {
-    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2);
+    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2)!;
     const audited = runMedicalGuardrail({
       decomposition,
       activeConditions: ["diabetes", "dyslipidemia"],
@@ -46,7 +46,7 @@ describe("Safe Shopping Builder & Live-Verified Links", () => {
   });
 
   it("swaps in the safe substitute when accepted and filters owned items out", () => {
-    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2);
+    const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2)!;
     const audited = runMedicalGuardrail({
       decomposition,
       activeConditions: ["dyslipidemia"],

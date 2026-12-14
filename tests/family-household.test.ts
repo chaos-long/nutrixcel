@@ -20,7 +20,7 @@ describe("Multi-Member Family Household Guardrail", () => {
       allergies: [],
     };
 
-    const { decomposition } = findDemoDishDecomposition("Gỏi bưởi tôm thịt", 4);
+    const { decomposition } = findDemoDishDecomposition("Gỏi bưởi tôm thịt", 4)!;
     const result = runMedicalGuardrail({
       decomposition,
       activeConditions: [],

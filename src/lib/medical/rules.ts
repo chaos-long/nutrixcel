@@ -213,6 +213,36 @@ export const CONTRAINDICATION_RULES: ContraindicationRule[] = [
     },
     citationId: "aha_dash",
   },
+  {
+    id: "hypertension-caffeine",
+    conditionId: "hypertension",
+    severity: "caution",
+    title: "Caffeine liều cao / Nước tăng lực (Kích thích tăng nhịp tim & huyết áp)",
+    keywords: [
+      "caffeine",
+      "cafein",
+      "nuoc tang luc",
+      "red bull",
+      "ca phe phin",
+      "ca phe dam",
+      "ca phe sua",
+      "espresso",
+      "tra dac",
+    ],
+    excludeKeywords: ["khong caffeine", "decaf", "khong cafein"],
+    riskTags: ["caffeine"],
+    mechanism:
+      "Caffeine liều cao (đặc biệt trong nước tăng lực kết hợp đường và taurine) kích thích hệ thần kinh giao cảm, gây co mạch tạm thời, tăng nhịp tim và đẩy huyết áp tăng đột ngột.",
+    actionableAdvice:
+      "Tránh nước tăng lực; nếu dùng cà phê hoặc trà hãy giới hạn dưới 1–2 ly nhạt mỗi ngày, không uống khi huyết áp đang chưa ổn định.",
+    substitute: {
+      name: "Nước lọc, trà thảo mộc không caffeine hoặc trà xanh pha loãng",
+      purchaseQuery: "trà hoa cúc không caffeine",
+      ratioHint: "Thay thế nước tăng lực bằng nước lọc hoặc trà thảo mộc",
+      cookingTip: "Chọn đồ uống không đường, không caffeine để giữ huyết áp ổn định.",
+    },
+    citationId: "aha_dash",
+  },
 
   // ===================== 3. CHRONIC KIDNEY DISEASE (CKD) =====================
   {
@@ -651,7 +681,13 @@ export const CONTRAINDICATION_RULES: ContraindicationRule[] = [
       "dau an",
     ],
     exactDiacriticKeywords: ["tôm", "mực"],
-    excludeKeywords: ["long trang trung", "tach beo", "dau oliu"],
+    excludeKeywords: [
+      "long trang trung",
+      "tach beo",
+      "dau oliu",
+      "mam tom",
+      "mam ruoc",
+    ],
     riskTags: ["high_cholesterol", "full_fat_dairy"],
     mechanism:
       "Tiêu thụ nhiều lòng đỏ trứng, hải sản giàu cholesterol hoặc nhiều dầu tinh luyện khi chiên rán làm khó kiểm soát chỉ số mỡ máu.",
@@ -724,6 +760,34 @@ export const CONTRAINDICATION_RULES: ContraindicationRule[] = [
       "Axit hữu cơ (chanh, me, dứa, cà chua) và tiêu/tỏi sống có thể gây ợ nóng, trào ngược hoặc đau thượng vị khi dạ dày đang viêm.",
     actionableAdvice:
       "Giảm mạnh lượng chanh/me/tiêu, nấu chín kỹ cà chua và tỏi (không ăn sống), tránh chiên rán ngập dầu khó tiêu.",
+    citationId: "acg_gastritis",
+  },
+  {
+    id: "gastritis-caffeine",
+    conditionId: "gastritis",
+    severity: "caution",
+    title: "Caffeine / Nước tăng lực / Cà phê (Kích thích tiết axit dạ dày)",
+    keywords: [
+      "caffeine",
+      "cafein",
+      "nuoc tang luc",
+      "red bull",
+      "ca phe",
+      "espresso",
+      "tra dac",
+    ],
+    excludeKeywords: ["khong caffeine", "decaf", "khong cafein"],
+    riskTags: ["caffeine"],
+    mechanism:
+      "Caffeine kích thích dạ dày tăng tiết axit dịch vị (HCl) và làm giãn cơ thắt thực quản dưới, dễ gây đau rát thượng vị, cồn cào và trào ngược axit.",
+    actionableAdvice:
+      "Tránh uống cà phê đậm, trà đặc hoặc nước tăng lực — đặc biệt tuyệt đối không uống lúc bụng đói.",
+    substitute: {
+      name: "Nước ấm, trà gừng loãng hoặc trà hoa cúc không caffeine",
+      purchaseQuery: "trà hoa cúc túi lọc",
+      ratioHint: "Thay thế nước tăng lực/cà phê đặc",
+      cookingTip: "Uống nước ấm sau ăn nhẹ để làm dịu niêm mạc dạ dày.",
+    },
     citationId: "acg_gastritis",
   },
 

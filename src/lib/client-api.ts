@@ -1,9 +1,12 @@
 import { IS_STATIC_EXPORT } from "./base-path";
 import {
   decomposeDish,
+  NonFoodInputError,
+  OfflineDemoUnmatchedError,
   type AiProviderId,
   type ServerAiStatus,
 } from "./ai/providers";
+import { CURATED_DEMO_COUNT } from "./ai/demo-recipes";
 import { runMedicalGuardrail } from "./medical/guardrail-engine";
 import type {
   ConditionId,
@@ -12,6 +15,33 @@ import type {
   MedicationId,
 } from "./medical/types";
 import type { LabelNutritionPer100g } from "./medical/label-scanner";
+
+export type AnalyzeDishErrorCode =
+  | "OFFLINE_DEMO_UNMATCHED"
+  | "NON_FOOD_INPUT"
+  | "RATE_LIMITED";
+
+export class AnalyzeDishClientError extends Error {
+  readonly code?: AnalyzeDishErrorCode;
+  readonly dishName?: string;
+  readonly suggestedDishes?: string[];
+  readonly looksLikePackagedProduct?: boolean;
+
+  constructor(params: {
+    message: string;
+    code?: AnalyzeDishErrorCode;
+    dishName?: string;
+    suggestedDishes?: string[];
+    looksLikePackagedProduct?: boolean;
+  }) {
+    super(params.message);
+    this.name = "AnalyzeDishClientError";
+    this.code = params.code;
+    this.dishName = params.dishName;
+    this.suggestedDishes = params.suggestedDishes;
+    this.looksLikePackagedProduct = params.looksLikePackagedProduct;
+  }
+}
 
 export interface CustomAiHeaders {
   provider?: AiProviderId;
@@ -24,7 +54,7 @@ export async function getAiStatusClient(): Promise<ServerAiStatus> {
     return {
       configuredProvider: "demo",
       hasServerKey: false,
-      defaultModel: "Demo Offline (GitHub Pages — nhập key cá nhân để bật Live AI)",
+      defaultModel: `Demo Offline (${CURATED_DEMO_COUNT} món chuẩn — nhập key để bật Live AI)`,
     };
   }
   const res = await fetch("/api/analyze-dish");
@@ -50,30 +80,50 @@ export async function analyzeDishClient(params: {
   customAi?: CustomAiHeaders;
 }): Promise<DishAnalysisResult> {
   if (IS_STATIC_EXPORT) {
-    const { decomposition, sourceMode, providerLabel } = await decomposeDish({
-      dishName: params.dishName,
-      servings: params.servings,
-      extraNotes: params.extraNotes,
-      forceDemo: params.forceDemo,
-      customCredentials:
-        params.customAi?.apiKey && params.customAi.provider
-          ? {
-              provider: params.customAi.provider,
-              apiKey: params.customAi.apiKey,
-              model: params.customAi.model,
-            }
-          : undefined,
-    });
+    try {
+      const { decomposition, sourceMode, providerLabel } = await decomposeDish({
+        dishName: params.dishName,
+        servings: params.servings,
+        extraNotes: params.extraNotes,
+        forceDemo: params.forceDemo,
+        customCredentials:
+          params.customAi?.apiKey && params.customAi.provider
+            ? {
+                provider: params.customAi.provider,
+                apiKey: params.customAi.apiKey,
+                model: params.customAi.model,
+              }
+            : undefined,
+      });
 
-    return runMedicalGuardrail({
-      decomposition,
-      activeConditions: params.conditions,
-      activeMedications: params.medications,
-      activeAllergies: params.allergies,
-      activeMembers: params.activeMembers,
-      sourceMode,
-      providerLabel,
-    });
+      return runMedicalGuardrail({
+        decomposition,
+        activeConditions: params.conditions,
+        activeMedications: params.medications,
+        activeAllergies: params.allergies,
+        activeMembers: params.activeMembers,
+        sourceMode,
+        providerLabel,
+      });
+    } catch (error) {
+      if (error instanceof OfflineDemoUnmatchedError) {
+        throw new AnalyzeDishClientError({
+          message: error.message,
+          code: error.code,
+          dishName: error.dishName,
+          suggestedDishes: error.suggestedDishes,
+          looksLikePackagedProduct: error.looksLikePackagedProduct,
+        });
+      }
+      if (error instanceof NonFoodInputError) {
+        throw new AnalyzeDishClientError({
+          message: error.message,
+          code: error.code,
+          dishName: error.dishName,
+        });
+      }
+      throw error;
+    }
   }
 
   const headers: Record<string, string> = {
@@ -103,7 +153,13 @@ export async function analyzeDishClient(params: {
 
   const data = await res.json();
   if (!res.ok) {
-    throw new Error(data.error || "Không thể phân tích món ăn.");
+    throw new AnalyzeDishClientError({
+      message: data.error || "Không thể phân tích món ăn.",
+      code: data.code,
+      dishName: data.dishName,
+      suggestedDishes: data.suggestedDishes,
+      looksLikePackagedProduct: data.looksLikePackagedProduct,
+    });
   }
   return data as DishAnalysisResult;
 }
@@ -192,7 +248,7 @@ async function extractImageDirectly(params: {
 
   let rawText = "";
   if (provider === "gemini") {
-    const model = params.customAi?.model?.trim() || "gemini-2.5-flash";
+    const model = params.customAi?.model?.trim() || "gemini-3.5-flash";
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model
@@ -219,9 +275,15 @@ async function extractImageDirectly(params: {
     );
     if (!res.ok) throw new Error(`Gemini Vision lỗi (${res.status}).`);
     const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    rawText =
+      parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
+      parts.find((p) => typeof p.text === "string")?.text ??
+      "";
   } else {
     const model =
       params.customAi?.model?.trim() ||

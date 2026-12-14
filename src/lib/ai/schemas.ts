@@ -57,6 +57,14 @@ export const INGREDIENT_CATEGORIES = [
   "other",
 ] as const;
 
+export const ITEM_TYPES = [
+  "cooked_dish",
+  "beverage_packaged",
+  "drink_prepared",
+  "raw_food",
+  "non_food",
+] as const;
+
 export const AnalyzeDishRequestSchema = z.object({
   dishName: z
     .string()
@@ -108,12 +116,24 @@ export const RawRecipeStepSchema = z.object({
   relatedIngredientIds: z.array(z.string()).default([]),
 });
 
-export const RawDishDecompositionSchema = z.object({
-  dishName: z.string().min(1),
-  servings: z.number().int().min(1).max(12).default(2),
-  prepTimeMinutes: z.number().int().min(1).max(300).default(15),
-  cookTimeMinutes: z.number().int().min(1).max(480).default(30),
-  summary: z.string().min(1),
-  ingredients: z.array(RawIngredientSchema).min(2),
-  steps: z.array(RawRecipeStepSchema).min(2),
-});
+export const RawDishDecompositionSchema = z
+  .object({
+    dishName: z.string().min(1),
+    itemType: z.enum(ITEM_TYPES).catch("cooked_dish").default("cooked_dish"),
+    rejectionReason: z.string().optional(),
+    servings: z.number().int().min(1).max(12).default(2),
+    prepTimeMinutes: z.number().int().min(0).max(300).default(15),
+    cookTimeMinutes: z.number().int().min(0).max(480).default(30),
+    summary: z.string().min(1),
+    ingredients: z.array(RawIngredientSchema).default([]),
+    steps: z.array(RawRecipeStepSchema).default([]),
+  })
+  .superRefine((val, ctx) => {
+    if (val.itemType !== "non_food" && val.ingredients.length < 1) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Cần ít nhất 1 thành phần/nguyên liệu cho món ăn hoặc đồ uống.",
+        path: ["ingredients"],
+      });
+    }
+  });

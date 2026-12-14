@@ -163,7 +163,22 @@ export const VN_FOOD_DB: FoodNutrientPer100g[] = [
   // ---- Seasonings & Sugars ----
   {
     id: "duong-cat",
-    aliases: ["duong cat", "duong trang", "duong nau", "duong phen", "nuoc mau duong", "mat ong", "sua dac"],
+    aliases: [
+      "duong cat",
+      "duong trang",
+      "duong nau",
+      "duong phen",
+      "duong tinh luyen",
+      "duong sucrose",
+      "sucrose",
+      "glucose",
+      "siro duong",
+      "siro duong den",
+      "hfcs",
+      "nuoc mau duong",
+      "mat ong",
+      "sua dac",
+    ],
     caloriesKcal: 387,
     sodiumMg: 2,
     addedSugarG: 98,
@@ -407,6 +422,88 @@ export const VN_FOOD_DB: FoodNutrientPer100g[] = [
     purineMg: 79,
     saturatedFatG: 6.8,
   },
+  {
+    id: "dau-hu-chien",
+    aliases: ["dau hu chien", "dau phu chien"],
+    caloriesKcal: 245,
+    sodiumMg: 15,
+    addedSugarG: 0,
+    potassiumMg: 145,
+    purineMg: 68,
+    saturatedFatG: 3.4,
+  },
+  {
+    id: "cha-com",
+    aliases: ["cha com", "nem chua ran", "doi sun"],
+    caloriesKcal: 270,
+    sodiumMg: 840,
+    addedSugarG: 3,
+    potassiumMg: 210,
+    purineMg: 120,
+    saturatedFatG: 7.5,
+  },
+  {
+    id: "banh-mi-trang",
+    aliases: ["banh mi trang", "o banh mi", "banh mi"],
+    caloriesKcal: 265,
+    sodiumMg: 490,
+    addedSugarG: 4,
+    potassiumMg: 115,
+    purineMg: 20,
+    saturatedFatG: 0.7,
+  },
+  {
+    id: "suon-cot-let",
+    aliases: ["suon cot let", "suon heo nuong", "thit nuong"],
+    caloriesKcal: 242,
+    sodiumMg: 65,
+    addedSugarG: 0,
+    potassiumMg: 340,
+    purineMg: 145,
+    saturatedFatG: 5.2,
+  },
+  {
+    id: "tran-chau",
+    aliases: ["tran chau", "tran chau duong den"],
+    caloriesKcal: 250,
+    sodiumMg: 25,
+    addedSugarG: 22,
+    potassiumMg: 20,
+    purineMg: 5,
+    saturatedFatG: 0.1,
+  },
+  {
+    id: "nuoc-tinh-khiet",
+    aliases: [
+      "nuoc tinh khiet",
+      "nuoc loc",
+      "nuoc co ga",
+      "da vien",
+      "vitamin nhom b",
+      "taurine",
+      "caffeine",
+      "tra den",
+      "tra o long",
+      "ca phe phin",
+      "ca phe den",
+    ],
+    caloriesKcal: 2,
+    sodiumMg: 5,
+    addedSugarG: 0,
+    potassiumMg: 25,
+    purineMg: 0,
+    saturatedFatG: 0,
+  },
+  {
+    id: "natri-muoi-dieu-vi-do-uong",
+    aliases: ["natri citrat", "axit citric", "chat dieu chinh do axit"],
+    caloriesKcal: 0,
+    sodiumMg: 24000,
+    addedSugarG: 0,
+    potassiumMg: 0,
+    purineMg: 0,
+    saturatedFatG: 0,
+  },
 ];
 
 const CATEGORY_FALLBACK: Record<IngredientCategory, Omit<FoodNutrientPer100g, "id" | "aliases">> = {
@@ -459,6 +556,7 @@ export function estimateWeightGrams(params: {
     return category === "seasoning" ? 15 : 100;
   }
 
+  if (normUnit === "mg") return amount / 1000;
   if (normUnit === "g" || normUnit === "gr" || normUnit === "gram") return amount;
   if (normUnit === "kg") return amount * 1000;
   if (normUnit === "ml") {

@@ -23,7 +23,7 @@ async function lookupOpenFoodFacts(barcode: string) {
 
   const res = await fetch(url, {
     headers: {
-      "User-Agent": "NutriXcel/3.0 (https://nutrixcel.io.vn)",
+      "User-Agent": "NutriXcel/3.0 (https://nutrixcel.vercel.app)",
     },
     signal: AbortSignal.timeout(10000),
   });
@@ -135,9 +135,15 @@ async function extractLabelFromImage(params: {
     });
     if (!res.ok) throw new Error(`Gemini Vision lỗi (${res.status}).`);
     const data = (await res.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+      }>;
     };
-    rawText = data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    const parts = data.candidates?.[0]?.content?.parts ?? [];
+    rawText =
+      parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
+      parts.find((p) => typeof p.text === "string")?.text ??
+      "";
   } else {
     const endpoint =
       params.provider === "openrouter"
@@ -230,7 +236,7 @@ export async function POST(request: NextRequest) {
       model =
         customModel ||
         (provider === "gemini"
-          ? "gemini-2.5-flash"
+          ? "gemini-3.5-flash"
           : provider === "openai"
             ? "gpt-4o-mini"
             : "google/gemini-2.5-flash");

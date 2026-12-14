@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Clock, Plus, Users } from "lucide-react";
+import { Check, Clock, Package, Plus, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDishImageUrl } from "@/lib/ai/demo-recipes";
 import type { DishAnalysisResult } from "@/lib/medical/types";
@@ -61,13 +61,40 @@ export function VerdictBanner({
                 <span className={cn("size-1.5 rounded-full", verdictBadge.dot)} />
                 {verdictBadge.label}
               </span>
-              <span className="inline-flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
-                <Clock className="size-3.5" />
-                {result.prepTimeMinutes + result.cookTimeMinutes} phút
-              </span>
+              {result.itemType === "beverage_packaged" ? (
+                <span className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+                  <Package className="size-3" />
+                  Đồ uống / Đóng gói
+                </span>
+              ) : result.prepTimeMinutes + result.cookTimeMinutes > 0 ? (
+                <span className="inline-flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
+                  <Clock className="size-3.5" />
+                  {result.prepTimeMinutes + result.cookTimeMinutes} phút
+                </span>
+              ) : null}
               <span className="inline-flex items-center gap-1 text-xs text-neutral-500 tabular-nums">
                 <Users className="size-3.5" />
                 {result.servings} phần
+              </span>
+              <span
+                className={cn(
+                  "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-medium",
+                  result.sourceMode === "live_ai"
+                    ? "border-emerald-200 bg-emerald-50/70 text-emerald-800"
+                    : "border-neutral-200 bg-neutral-50 text-neutral-600"
+                )}
+              >
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    result.sourceMode === "live_ai"
+                      ? "bg-emerald-500"
+                      : "bg-neutral-400"
+                  )}
+                />
+                {result.sourceMode === "live_ai"
+                  ? `Live AI · ${result.providerLabel}`
+                  : "Kho chuẩn Offline"}
               </span>
             </div>
 
@@ -101,6 +128,11 @@ export function VerdictBanner({
           <p className="text-sm text-neutral-500 leading-relaxed">
             {result.verdictSummary}
           </p>
+          {result.summary && (
+            <p className="text-xs text-neutral-400 leading-relaxed pt-0.5">
+              {result.summary}
+            </p>
+          )}
         </div>
       </div>
 

@@ -1,12 +1,15 @@
 "use client";
 
 import * as React from "react";
-import { Split } from "lucide-react";
+import Link from "next/link";
+import { ScanBarcode, Split } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import type {
   AdaptedRecipeStep,
   AuditedIngredient,
   FamilySplitGuide,
+  ItemType,
 } from "@/lib/medical/types";
 import { cn } from "@/lib/utils";
 
@@ -15,6 +18,7 @@ interface AdaptedRecipeStepsProps {
   ingredients: AuditedIngredient[];
   acceptedSubstitutes: ReadonlySet<string>;
   familySplitGuide: FamilySplitGuide | null;
+  itemType?: ItemType;
 }
 
 export function AdaptedRecipeSteps({
@@ -22,6 +26,7 @@ export function AdaptedRecipeSteps({
   ingredients,
   acceptedSubstitutes,
   familySplitGuide,
+  itemType = "cooked_dish",
 }: AdaptedRecipeStepsProps) {
   const [completedSteps, setCompletedSteps] = React.useState<Set<number>>(
     () => new Set()
@@ -44,6 +49,31 @@ export function AdaptedRecipeSteps({
       return next;
     });
   };
+
+  if (steps.length === 0) {
+    return (
+      <div className="rounded-2xl border border-neutral-200/80 bg-neutral-50/70 p-5 space-y-3">
+        <div className="space-y-1">
+          <h3 className="text-sm font-bold text-neutral-900">
+            {itemType === "beverage_packaged"
+              ? "Sản phẩm đóng gói — Không cần bước nấu"
+              : "Thực phẩm dùng trực tiếp"}
+          </h3>
+          <p className="text-xs text-neutral-600 leading-relaxed">
+            Thành phần phía trên được đối chiếu theo công thức thương mại phổ
+            biến. Để kiểm tra chính xác phụ gia INS/E-number và định lượng đường,
+            natri in trên lon/hộp thực tế bạn đang cầm, hãy dùng công cụ Soi nhãn.
+          </p>
+        </div>
+        <Button asChild variant="outline" size="sm" className="rounded-full">
+          <Link href="/scanner">
+            <ScanBarcode className="size-3.5" />
+            Mở Soi nhãn &amp; Mã vạch
+          </Link>
+        </Button>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
