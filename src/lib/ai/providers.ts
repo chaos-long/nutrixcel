@@ -296,7 +296,10 @@ async function callGemini(params: {
 
   if (
     !attempt.ok &&
-    (attempt.status === 404 || attempt.status === 429) &&
+    (attempt.status === 404 ||
+      attempt.status === 429 ||
+      attempt.status === 500 ||
+      attempt.status === 503) &&
     params.model !== FALLBACK_GEMINI_MODEL
   ) {
     attempt = await callGeminiOnce({
@@ -463,40 +466,63 @@ export async function decomposeDish(params: {
   let rawText: string;
   let providerLabel: string;
 
-  if (provider === "gemini") {
-    const gemRes = await callGemini({
-      apiKey,
-      model,
-      systemPrompt,
-      userPrompt,
-      signal: params.signal,
-    });
-    rawText = gemRes.text;
-    providerLabel = `Google Gemini (${gemRes.usedModel})`;
-  } else if (provider === "openai") {
-    rawText = await callOpenAICompatible({
-      endpoint: "https://api.openai.com/v1/chat/completions",
-      apiKey,
-      model,
-      systemPrompt,
-      userPrompt,
-      signal: params.signal,
-    });
-    providerLabel = `OpenAI (${model})`;
-  } else {
-    rawText = await callOpenAICompatible({
-      endpoint: "https://openrouter.ai/api/v1/chat/completions",
-      apiKey,
-      model,
-      systemPrompt,
-      userPrompt,
-      extraHeaders: {
-        "HTTP-Referer": "https://nutrixcel.vercel.app",
-        "X-Title": "NutriXcel Clinical Ingredient Guardrail",
-      },
-      signal: params.signal,
-    });
-    providerLabel = `OpenRouter (${model})`;
+  try {
+    if (provider === "gemini") {
+      const gemRes = await callGemini({
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        signal: params.signal,
+      });
+      rawText = gemRes.text;
+      providerLabel = `Google Gemini (${gemRes.usedModel})`;
+    } else if (provider === "openai") {
+      rawText = await callOpenAICompatible({
+        endpoint: "https://api.openai.com/v1/chat/completions",
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        signal: params.signal,
+      });
+      providerLabel = `OpenAI (${model})`;
+    } else {
+      rawText = await callOpenAICompatible({
+        endpoint: "https://openrouter.ai/api/v1/chat/completions",
+        apiKey,
+        model,
+        systemPrompt,
+        userPrompt,
+        extraHeaders: {
+          "HTTP-Referer": "https://nutrixcel.vercel.app",
+          "X-Title": "NutriXcel Clinical Ingredient Guardrail",
+        },
+        signal: params.signal,
+      });
+      providerLabel = `OpenRouter (${model})`;
+    }
+  } catch (upstreamError) {
+    // Re-throw user cancellation immediately
+    if (
+      params.signal?.aborted ||
+      (upstreamError instanceof Error && upstreamError.name === "AbortError")
+    ) {
+      throw upstreamError;
+    }
+    // If upstream AI has transient overload (503/429/timeout) AND we have an exact curated match, serve it cleanly.
+    const curatedFallback = findDemoDishDecomposition(
+      params.dishName,
+      params.servings
+    );
+    if (curatedFallback) {
+      return {
+        decomposition: curatedFallback.decomposition,
+        sourceMode: "demo_offline",
+        providerLabel: "Kho chuẩn dự phòng (AI tạm bận)",
+      };
+    }
+    throw upstreamError;
   }
 
   const parsedJson = JSON.parse(extractJsonString(rawText));
