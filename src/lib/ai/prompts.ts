@@ -28,7 +28,11 @@ NHIỆM VỤ CỦA BẠN:
 
 4. Viết "purchaseQuery" ngắn gọn, tự nhiên để tìm mua tại siêu thị/chợ Việt Nam (VD: "đậu hũ trắng tươi", "thịt chân giò heo", "mắm tôm", KHÔNG ghi kiểu sơ chế như "thái lát" hay "băm nhỏ").
 
-5. KHÔNG tự quyết định chặn bệnh lý; chỉ tách thành phần trung thực bằng tiếng Việt rõ ràng và có thể gợi ý thêm "aiSuggestedSubstitute" nếu có phương án thay thế lành mạnh hợp lý.
+5. KHÔNG tự quyết định chặn bệnh lý; chỉ tách thành phần trung thực bằng tiếng Việt ngắn gọn, rõ ràng.
+6. TỐI ƯU ĐỘ GỌN ĐỂ PHẢN HỒI NHANH:
+   - CHỈ điền "aiSuggestedSubstitute" cho nguyên liệu CÓ chứa "riskTags" (bỏ hẳn trường này với rau/thảo mộc/nước an toàn).
+   - Với "cooked_dish", gói gọn 3–4 bước nấu súc tích (mỗi bước 1–2 câu rõ ý) và 5–12 thành phần cốt lõi thực tế.
+   - Bỏ qua hoàn toàn các trường null thừa (như "rejectionReason" khi không phải "non_food").
 
 BẮT BUỘC TRẢ VỀ DUY NHẤT MỘT OBJECT JSON HỢP LỆ (không kèm markdown \`\`\`json hay văn bản ngoài JSON) theo cấu trúc:
 {

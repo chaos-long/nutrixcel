@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Check, Clock, Package, Plus, Users } from "lucide-react";
+import { Check, Clock, Package, Plus, RefreshCw, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getDishImageUrl } from "@/lib/ai/demo-recipes";
 import type { DishAnalysisResult } from "@/lib/medical/types";
@@ -11,12 +11,16 @@ interface VerdictBannerProps {
   result: DishAnalysisResult;
   inMealTray: boolean;
   onAddToMealTray: () => void;
+  onReanalyzeWithAi?: () => void;
+  loading?: boolean;
 }
 
 export function VerdictBanner({
   result,
   inMealTray,
   onAddToMealTray,
+  onReanalyzeWithAi,
+  loading = false,
 }: VerdictBannerProps) {
   const imageUrl = getDishImageUrl(result.dishName);
 
@@ -96,6 +100,17 @@ export function VerdictBanner({
                   ? `Live AI · ${result.providerLabel}`
                   : "Kho chuẩn Offline"}
               </span>
+              {result.sourceMode === "demo_offline" && onReanalyzeWithAi && (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={onReanalyzeWithAi}
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-neutral-500 hover:bg-neutral-100 hover:text-neutral-900 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  <RefreshCw className="size-3" />
+                  Tách lại bằng Live AI
+                </button>
+              )}
             </div>
 
             <Button

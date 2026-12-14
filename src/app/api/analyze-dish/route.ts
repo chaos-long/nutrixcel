@@ -88,6 +88,8 @@ export async function POST(request: NextRequest) {
       servings: parsed.data.servings,
       extraNotes: parsed.data.extraNotes,
       forceDemo: parsed.data.forceDemo,
+      skipCache: parsed.data.skipCache,
+      signal: request.signal,
       customCredentials:
         customProvider && customApiKey
           ? {

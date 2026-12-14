@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ActiveConditionsBar } from "@/components/analyzer/ActiveConditionsBar";
 import { AdaptedRecipeSteps } from "@/components/analyzer/AdaptedRecipeSteps";
+import { AnalysisLoadingState } from "@/components/analyzer/AnalysisLoadingState";
 import { DishSearchBox } from "@/components/analyzer/DishSearchBox";
 import { FeaturedDishGrid } from "@/components/analyzer/FeaturedDishGrid";
 import { IngredientAuditList } from "@/components/analyzer/IngredientAuditList";
@@ -17,6 +18,10 @@ import { VerdictBanner } from "@/components/analyzer/VerdictBanner";
 import { AiSettingsDialog } from "@/components/layout/AiSettingsDialog";
 import { ShoppingListPanel } from "@/components/shopping/ShoppingListPanel";
 import { useHealthProfile } from "@/hooks/use-health-profile";
+import {
+  CURATED_DEMO_COUNT,
+  findDemoDishDecomposition,
+} from "@/lib/ai/demo-recipes";
 import {
   analyzeDishClient,
   AnalyzeDishClientError,
@@ -51,8 +56,18 @@ interface RawTrayItem extends RawLoadedDish {
 export default function HomePage() {
   const { profile, activeMembers, recordRecentDish } = useHealthProfile();
   const [loading, setLoading] = React.useState(false);
+  const [pendingDishName, setPendingDishName] = React.useState<string | null>(
+    null
+  );
+  const abortRef = React.useRef<AbortController | null>(null);
   const [error, setError] = React.useState<StructuredAnalysisError | null>(null);
   const [rawDish, setRawDish] = React.useState<RawLoadedDish | null>(null);
+
+  React.useEffect(() => {
+    return () => {
+      abortRef.current?.abort();
+    };
+  }, []);
   const [acceptedSubstitutes, setAcceptedSubstitutes] = React.useState<
     Set<string>
   >(() => new Set());
@@ -106,13 +121,52 @@ export default function HomePage() {
     rawDish && rawMealTray.some((item) => item.id === rawDish.id)
   );
 
+  const handleCancelAnalyze = React.useCallback(() => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setLoading(false);
+    setPendingDishName(null);
+    toast.info("Đã hủy yêu cầu phân tích.");
+  }, []);
+
   const handleAnalyze = async (params: {
     dishName: string;
     servings: number;
     extraNotes?: string;
+    preferInstantCurated?: boolean;
+    skipCache?: boolean;
   }) => {
+    // Instant 0ms fast-path for clicks on the 8 curated homepage photo cards
+    if (params.preferInstantCurated && !params.extraNotes?.trim()) {
+      const curated = findDemoDishDecomposition(params.dishName, params.servings);
+      if (curated) {
+        abortRef.current?.abort();
+        setLoading(false);
+        setPendingDishName(null);
+        setError(null);
+        const providerLabel = `Demo Offline (${CURATED_DEMO_COUNT} món & đồ uống chuẩn)`;
+        const dishId = `${curated.decomposition.dishName.toLowerCase()}-${curated.decomposition.servings}`;
+        setRawDish({
+          id: dishId,
+          decomposition: curated.decomposition,
+          sourceMode: "demo_offline",
+          providerLabel,
+        });
+        setAcceptedSubstitutes(new Set());
+        recordRecentDish(curated.decomposition.dishName);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+    }
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
+
     setLoading(true);
+    setPendingDishName(params.dishName.trim());
     setError(null);
+    window.scrollTo({ top: 0, behavior: "smooth" });
 
     try {
       const result = await analyzeDishClient({
@@ -123,7 +177,9 @@ export default function HomePage() {
         allergies: profile.allergies,
         activeMembers,
         extraNotes: params.extraNotes,
-        forceDemo: profile.customAi.forceDemo,
+        forceDemo: params.skipCache ? false : profile.customAi.forceDemo,
+        skipCache: params.skipCache,
+        signal: controller.signal,
         customAi: profile.customAi.apiKey.trim()
           ? {
               provider: profile.customAi.provider,
@@ -132,6 +188,8 @@ export default function HomePage() {
             }
           : undefined,
       });
+      if (controller.signal.aborted) return;
+
       const decomposition: RawDishDecomposition = {
         dishName: result.dishName,
         itemType: result.itemType,
@@ -177,6 +235,13 @@ export default function HomePage() {
         );
       }
     } catch (err) {
+      if (
+        controller.signal.aborted ||
+        (err instanceof DOMException && err.name === "AbortError") ||
+        (err instanceof Error && err.name === "AbortError")
+      ) {
+        return;
+      }
       if (err instanceof AnalyzeDishClientError) {
         setError({
           message: err.message,
@@ -195,7 +260,11 @@ export default function HomePage() {
         toast.error(msg);
       }
     } finally {
-      setLoading(false);
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setLoading(false);
+        setPendingDishName(null);
+      }
     }
   };
 
@@ -350,10 +419,23 @@ export default function HomePage() {
 
           {renderErrorPanel(true)}
 
-          <FeaturedDishGrid
-            onSelectDish={(name) => handleAnalyze({ dishName: name, servings: 2 })}
-            loading={loading}
-          />
+          {loading && pendingDishName ? (
+            <AnalysisLoadingState
+              dishName={pendingDishName}
+              onCancel={handleCancelAnalyze}
+            />
+          ) : (
+            <FeaturedDishGrid
+              onSelectDish={(name) =>
+                handleAnalyze({
+                  dishName: name,
+                  servings: 2,
+                  preferInstantCurated: true,
+                })
+              }
+              loading={loading}
+            />
+          )}
         </div>
       ) : (
         /* AUDIT & COOKING VIEW */
@@ -363,7 +445,12 @@ export default function HomePage() {
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setRawDish(null)}
+              onClick={() => {
+                abortRef.current?.abort();
+                setLoading(false);
+                setPendingDishName(null);
+                setRawDish(null);
+              }}
               className="self-start rounded-full px-3 text-neutral-600"
             >
               <ArrowLeft className="size-4" />
@@ -375,18 +462,32 @@ export default function HomePage() {
           <DishSearchBox
             onAnalyze={handleAnalyze}
             loading={loading}
-            initialDish={analysisResult.dishName}
+            initialDish={pendingDishName ?? analysisResult.dishName}
           />
 
           {renderErrorPanel(false)}
 
-          <div className="grid gap-8 pt-2 lg:grid-cols-[1fr_360px] items-start">
-            <div className="space-y-6 min-w-0">
-              <VerdictBanner
-                result={analysisResult}
-                inMealTray={inMealTray}
-                onAddToMealTray={handleToggleMealTray}
-              />
+          {loading && pendingDishName ? (
+            <AnalysisLoadingState
+              dishName={pendingDishName}
+              onCancel={handleCancelAnalyze}
+            />
+          ) : (
+            <div className="grid gap-8 pt-2 lg:grid-cols-[1fr_360px] items-start">
+              <div className="space-y-6 min-w-0">
+                <VerdictBanner
+                  result={analysisResult}
+                  inMealTray={inMealTray}
+                  onAddToMealTray={handleToggleMealTray}
+                  loading={loading}
+                  onReanalyzeWithAi={() =>
+                    handleAnalyze({
+                      dishName: analysisResult.dishName,
+                      servings: analysisResult.servings,
+                      skipCache: true,
+                    })
+                  }
+                />
 
               <NutritionImpactCard
                 result={analysisResult}
@@ -445,18 +546,19 @@ export default function HomePage() {
               </p>
             </div>
 
-            <ShoppingListPanel
-              dishName={analysisResult.dishName}
-              servings={analysisResult.servings}
-              activeConditions={analysisResult.activeConditions}
-              activeMedications={analysisResult.activeMedications}
-              ingredients={analysisResult.ingredients}
-              acceptedSubstitutes={acceptedSubstitutes}
-              onToggleSubstitute={toggleSubstitute}
-              mealTray={evaluatedMealTray}
-              onRemoveFromTray={handleRemoveFromTray}
-            />
-          </div>
+              <ShoppingListPanel
+                dishName={analysisResult.dishName}
+                servings={analysisResult.servings}
+                activeConditions={analysisResult.activeConditions}
+                activeMedications={analysisResult.activeMedications}
+                ingredients={analysisResult.ingredients}
+                acceptedSubstitutes={acceptedSubstitutes}
+                onToggleSubstitute={toggleSubstitute}
+                mealTray={evaluatedMealTray}
+                onRemoveFromTray={handleRemoveFromTray}
+              />
+            </div>
+          )}
         </div>
       )}
     </div>

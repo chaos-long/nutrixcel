@@ -236,7 +236,7 @@ export async function POST(request: NextRequest) {
       model =
         customModel ||
         (provider === "gemini"
-          ? "gemini-3.5-flash"
+          ? "gemini-3.5-flash-lite"
           : provider === "openai"
             ? "gpt-4o-mini"
             : "google/gemini-2.5-flash");

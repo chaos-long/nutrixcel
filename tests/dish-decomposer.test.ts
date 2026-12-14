@@ -1,10 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   detectLikelyPackagedProduct,
   findDemoDishDecomposition,
 } from "@/lib/ai/demo-recipes";
 import {
+  clearDecompositionCacheForTest,
   decomposeDish,
+  DEFAULT_GEMINI_MODEL,
   OfflineDemoUnmatchedError,
 } from "@/lib/ai/providers";
 import { RawDishDecompositionSchema } from "@/lib/ai/schemas";
@@ -207,6 +209,94 @@ describe("Dish & Beverage Decomposer Accuracy (Anti-Hallucination)", () => {
       expect(geminiNullFields.data.ingredients[0]?.aiSuggestedSubstitute).toBeUndefined();
       expect(geminiNullFields.data.ingredients[0]?.amount).toBe(80);
       expect(geminiNullFields.data.ingredients[0]?.purchaseQuery).toBe("Caffeine");
+    }
+  });
+
+  it("uses gemini-3.5-flash-lite as fast default and caches repeated Live AI decompositions", async () => {
+    expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
+    clearDecompositionCacheForTest();
+
+    const mockPayload = {
+      candidates: [
+        {
+          content: {
+            parts: [
+              {
+                text: JSON.stringify({
+                  dishName: "Bánh xèo miền Tây",
+                  itemType: "cooked_dish",
+                  servings: 2,
+                  prepTimeMinutes: 15,
+                  cookTimeMinutes: 20,
+                  summary: "Bánh xèo giòn rụm với nước cốt dừa.",
+                  ingredients: [
+                    {
+                      id: "bx-1",
+                      name: "Nước cốt dừa",
+                      amount: 100,
+                      unit: "ml",
+                      displayQuantity: "100ml",
+                      category: "oil_fat",
+                      role: "Pha bột",
+                      purchaseQuery: "nước cốt dừa",
+                      riskTags: ["coconut_cream", "high_saturated_fat"],
+                    },
+                  ],
+                  steps: [
+                    {
+                      stepNumber: 1,
+                      title: "Pha bột và tráng bánh",
+                      instruction: "Khuấy đều bột với nước cốt dừa và đổ bánh mỏng.",
+                      relatedIngredientIds: ["bx-1"],
+                    },
+                  ],
+                }),
+              },
+            ],
+          },
+        },
+      ],
+    };
+
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(
+        async () =>
+          new Response(JSON.stringify(mockPayload), {
+            status: 200,
+            headers: { "Content-Type": "application/json" },
+          })
+      );
+
+    try {
+      const first = await decomposeDish({
+        dishName: "Bánh xèo miền Tây",
+        servings: 2,
+        customCredentials: { provider: "gemini", apiKey: "test-key" },
+      });
+      expect(first.sourceMode).toBe("live_ai");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      // Second identical call should hit LRU cache (still 1 fetch total)
+      const second = await decomposeDish({
+        dishName: "bánh xèo miền tây",
+        servings: 2,
+        customCredentials: { provider: "gemini", apiKey: "test-key" },
+      });
+      expect(second.decomposition.dishName).toBe("Bánh xèo miền Tây");
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+
+      // skipCache: true must force a fresh LLM call
+      await decomposeDish({
+        dishName: "Bánh xèo miền Tây",
+        servings: 2,
+        skipCache: true,
+        customCredentials: { provider: "gemini", apiKey: "test-key" },
+      });
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
+    } finally {
+      fetchSpy.mockRestore();
+      clearDecompositionCacheForTest();
     }
   });
 });

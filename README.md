@@ -45,7 +45,7 @@ cp .env.example .env.local
 ```env
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your_api_key
-GEMINI_MODEL=gemini-3.5-flash
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 Also supports `openai` (`OPENAI_API_KEY`) and `openrouter` (`OPENROUTER_API_KEY`). Keys can alternatively be entered in the AI Settings dialog in the UI (stored only in browser local storage).

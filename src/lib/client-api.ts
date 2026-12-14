@@ -1,6 +1,7 @@
 import { IS_STATIC_EXPORT } from "./base-path";
 import {
   decomposeDish,
+  DEFAULT_GEMINI_MODEL,
   NonFoodInputError,
   OfflineDemoUnmatchedError,
   type AiProviderId,
@@ -8,13 +9,77 @@ import {
 } from "./ai/providers";
 import { CURATED_DEMO_COUNT } from "./ai/demo-recipes";
 import { runMedicalGuardrail } from "./medical/guardrail-engine";
+import { normalizeVietnamese } from "./utils";
 import type {
   ConditionId,
   DishAnalysisResult,
   FamilyMemberProfile,
   MedicationId,
+  RawDishDecomposition,
 } from "./medical/types";
 import type { LabelNutritionPer100g } from "./medical/label-scanner";
+
+const CLIENT_CACHE_STORAGE_KEY = "nutrixcel_dish_cache_v1";
+const CLIENT_CACHE_MAX = 30;
+
+interface ClientCachedDish {
+  key: string;
+  decomposition: RawDishDecomposition;
+  sourceMode: "live_ai" | "demo_offline";
+  providerLabel: string;
+  savedAt: number;
+}
+
+function buildClientCacheKey(params: {
+  dishName: string;
+  servings: number;
+  extraNotes?: string;
+  forceDemo?: boolean;
+  customAi?: CustomAiHeaders;
+}): string {
+  const modeTag = params.forceDemo
+    ? "demo"
+    : params.customAi?.apiKey?.trim()
+      ? `byok:${params.customAi.provider || "gemini"}:${params.customAi.model || ""}`
+      : "default";
+  return [
+    modeTag,
+    normalizeVietnamese(params.dishName),
+    String(params.servings),
+    normalizeVietnamese(params.extraNotes ?? ""),
+  ].join("|");
+}
+
+function readClientDishCache(key: string): ClientCachedDish | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(CLIENT_CACHE_STORAGE_KEY);
+    if (!raw) return null;
+    const entries = JSON.parse(raw) as ClientCachedDish[];
+    if (!Array.isArray(entries)) return null;
+    return entries.find((e) => e.key === key) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function writeClientDishCache(entry: ClientCachedDish): void {
+  if (typeof window === "undefined") return;
+  try {
+    const raw = window.sessionStorage.getItem(CLIENT_CACHE_STORAGE_KEY);
+    const prev = raw ? (JSON.parse(raw) as ClientCachedDish[]) : [];
+    const filtered = Array.isArray(prev)
+      ? prev.filter((e) => e.key !== entry.key)
+      : [];
+    filtered.unshift(entry);
+    window.sessionStorage.setItem(
+      CLIENT_CACHE_STORAGE_KEY,
+      JSON.stringify(filtered.slice(0, CLIENT_CACHE_MAX))
+    );
+  } catch {
+    // Ignore storage quota or private mode errors
+  }
+}
 
 export type AnalyzeDishErrorCode =
   | "OFFLINE_DEMO_UNMATCHED"
@@ -77,8 +142,26 @@ export async function analyzeDishClient(params: {
   activeMembers: FamilyMemberProfile[];
   extraNotes?: string;
   forceDemo?: boolean;
+  skipCache?: boolean;
   customAi?: CustomAiHeaders;
+  signal?: AbortSignal;
 }): Promise<DishAnalysisResult> {
+  const cacheKey = buildClientCacheKey(params);
+  if (!params.skipCache) {
+    const cached = readClientDishCache(cacheKey);
+    if (cached) {
+      return runMedicalGuardrail({
+        decomposition: cached.decomposition,
+        activeConditions: params.conditions,
+        activeMedications: params.medications,
+        activeAllergies: params.allergies,
+        activeMembers: params.activeMembers,
+        sourceMode: cached.sourceMode,
+        providerLabel: cached.providerLabel,
+      });
+    }
+  }
+
   if (IS_STATIC_EXPORT) {
     try {
       const { decomposition, sourceMode, providerLabel } = await decomposeDish({
@@ -86,6 +169,8 @@ export async function analyzeDishClient(params: {
         servings: params.servings,
         extraNotes: params.extraNotes,
         forceDemo: params.forceDemo,
+        skipCache: params.skipCache,
+        signal: params.signal,
         customCredentials:
           params.customAi?.apiKey && params.customAi.provider
             ? {
@@ -94,6 +179,14 @@ export async function analyzeDishClient(params: {
                 model: params.customAi.model,
               }
             : undefined,
+      });
+
+      writeClientDishCache({
+        key: cacheKey,
+        decomposition,
+        sourceMode,
+        providerLabel,
+        savedAt: Date.now(),
       });
 
       return runMedicalGuardrail({
@@ -140,6 +233,7 @@ export async function analyzeDishClient(params: {
   const res = await fetch("/api/analyze-dish", {
     method: "POST",
     headers,
+    signal: params.signal,
     body: JSON.stringify({
       dishName: params.dishName,
       servings: params.servings,
@@ -148,6 +242,7 @@ export async function analyzeDishClient(params: {
       allergies: params.allergies,
       extraNotes: params.extraNotes,
       forceDemo: params.forceDemo,
+      skipCache: params.skipCache,
     }),
   });
 
@@ -161,7 +256,41 @@ export async function analyzeDishClient(params: {
       looksLikePackagedProduct: data.looksLikePackagedProduct,
     });
   }
-  return data as DishAnalysisResult;
+  const result = data as DishAnalysisResult;
+  writeClientDishCache({
+    key: cacheKey,
+    decomposition: {
+      dishName: result.dishName,
+      itemType: result.itemType,
+      servings: result.servings,
+      prepTimeMinutes: result.prepTimeMinutes,
+      cookTimeMinutes: result.cookTimeMinutes,
+      summary: result.summary,
+      ingredients: result.ingredients.map((i) => ({
+        id: i.id,
+        name: i.name,
+        amount: i.amount,
+        unit: i.unit,
+        displayQuantity: i.displayQuantity,
+        category: i.category,
+        role: i.role,
+        purchaseQuery: i.purchaseQuery,
+        riskTags: i.riskTags,
+        isOptional: i.isOptional,
+        aiSuggestedSubstitute: i.aiSuggestedSubstitute,
+      })),
+      steps: result.steps.map((s) => ({
+        stepNumber: s.stepNumber,
+        title: s.title,
+        instruction: s.instruction,
+        relatedIngredientIds: s.relatedIngredientIds,
+      })),
+    },
+    sourceMode: result.sourceMode,
+    providerLabel: result.providerLabel,
+    savedAt: Date.now(),
+  });
+  return result;
 }
 
 export interface ScannedLabelData {
@@ -248,7 +377,7 @@ async function extractImageDirectly(params: {
 
   let rawText = "";
   if (provider === "gemini") {
-    const model = params.customAi?.model?.trim() || "gemini-3.5-flash";
+    const model = params.customAi?.model?.trim() || DEFAULT_GEMINI_MODEL;
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
         model

@@ -77,6 +77,7 @@ export const AnalyzeDishRequestSchema = z.object({
   allergies: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
   extraNotes: z.string().trim().max(300).optional(),
   forceDemo: z.boolean().optional(),
+  skipCache: z.boolean().optional(),
 });
 
 export type AnalyzeDishRequest = z.infer<typeof AnalyzeDishRequestSchema>;

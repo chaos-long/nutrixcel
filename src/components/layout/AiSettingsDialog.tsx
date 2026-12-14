@@ -31,7 +31,7 @@ const PROVIDER_OPTIONS: Array<{
   {
     id: "gemini",
     label: "Google Gemini",
-    defaultModel: "gemini-3.5-flash",
+    defaultModel: "gemini-3.5-flash-lite",
     hint: "Miễn phí Free Tier tại aistudio.google.com/apikey",
   },
   {
