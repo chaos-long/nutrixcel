@@ -174,5 +174,39 @@ describe("Dish & Beverage Decomposer Accuracy (Anti-Hallucination)", () => {
       steps: [],
     });
     expect(emptyCookedDish.success).toBe(false);
+
+    // Gemini 3.5 JSON mode often emits explicit null for optional fields
+    const geminiNullFields = RawDishDecompositionSchema.safeParse({
+      dishName: "Red Bull (lon 250ml)",
+      itemType: "beverage_packaged",
+      rejectionReason: null,
+      servings: 1,
+      prepTimeMinutes: 0,
+      cookTimeMinutes: 0,
+      summary: "Nước tăng lực đóng lon.",
+      ingredients: [
+        {
+          id: "rb-1",
+          name: "Caffeine",
+          amount: "80",
+          unit: "mg",
+          displayQuantity: "80mg",
+          category: "other",
+          role: null,
+          purchaseQuery: null,
+          riskTags: ["caffeine"],
+          isOptional: null,
+          aiSuggestedSubstitute: null,
+        },
+      ],
+      steps: [],
+    });
+    expect(geminiNullFields.success).toBe(true);
+    if (geminiNullFields.success) {
+      expect(geminiNullFields.data.rejectionReason).toBeUndefined();
+      expect(geminiNullFields.data.ingredients[0]?.aiSuggestedSubstitute).toBeUndefined();
+      expect(geminiNullFields.data.ingredients[0]?.amount).toBe(80);
+      expect(geminiNullFields.data.ingredients[0]?.purchaseQuery).toBe("Caffeine");
+    }
   });
 });

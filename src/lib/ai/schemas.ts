@@ -83,50 +83,118 @@ export type AnalyzeDishRequest = z.infer<typeof AnalyzeDishRequestSchema>;
 
 const SafeSubstituteSchema = z.object({
   name: z.string().min(1),
-  purchaseQuery: z.string().min(1),
-  ratioHint: z.string().default("Thay thế theo khẩu vị"),
-  cookingTip: z.string().default("Điều chỉnh nhẹ thời gian nấu cho phù hợp."),
-});
+  purchaseQuery: z
+    .string()
+    .nullish()
+    .transform((v) => v?.trim() || ""),
+  ratioHint: z
+    .string()
+    .nullish()
+    .transform((v) => v?.trim() || "Thay thế theo khẩu vị"),
+  cookingTip: z
+    .string()
+    .nullish()
+    .transform((v) => v?.trim() || "Điều chỉnh nhẹ thời gian nấu cho phù hợp."),
+}).transform((sub) => ({
+  ...sub,
+  purchaseQuery: sub.purchaseQuery || sub.name,
+}));
 
-export const RawIngredientSchema = z.object({
-  id: z.string().min(1),
-  name: z.string().min(1),
-  amount: z.number().nullable().default(null),
-  unit: z.string().default(""),
-  displayQuantity: z.string().min(1),
-  category: z.enum(INGREDIENT_CATEGORIES).catch("other"),
-  role: z.string().default("Thành phần chính"),
-  purchaseQuery: z.string().min(1),
-  riskTags: z
-    .array(z.string())
-    .default([])
-    .transform((tags) =>
-      tags.filter((t): t is (typeof RISK_TAGS)[number] =>
-        (RISK_TAGS as readonly string[]).includes(t)
-      )
+export const RawIngredientSchema = z
+  .object({
+    id: z.string().min(1),
+    name: z.string().min(1),
+    amount: z
+      .union([z.number(), z.string()])
+      .nullish()
+      .transform((v) => {
+        if (v === null || v === undefined || v === "") return null;
+        const n = typeof v === "number" ? v : Number(v);
+        return Number.isFinite(n) ? n : null;
+      }),
+    unit: z
+      .string()
+      .nullish()
+      .transform((v) => v ?? ""),
+    displayQuantity: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || "vừa đủ"),
+    category: z.enum(INGREDIENT_CATEGORIES).catch("other"),
+    role: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || "Thành phần chính"),
+    purchaseQuery: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || ""),
+    riskTags: z
+      .array(z.string())
+      .nullish()
+      .transform((tags) =>
+        (tags ?? []).filter((t): t is (typeof RISK_TAGS)[number] =>
+          (RISK_TAGS as readonly string[]).includes(t)
+        )
+      ),
+    isOptional: z
+      .boolean()
+      .nullish()
+      .transform((v) => v ?? undefined),
+    aiSuggestedSubstitute: SafeSubstituteSchema.nullish().transform(
+      (v) => v ?? undefined
     ),
-  isOptional: z.boolean().optional(),
-  aiSuggestedSubstitute: SafeSubstituteSchema.optional(),
-});
+  })
+  .transform((ing) => ({
+    ...ing,
+    purchaseQuery: ing.purchaseQuery || ing.name,
+  }));
 
 export const RawRecipeStepSchema = z.object({
-  stepNumber: z.number().int().min(1),
+  stepNumber: z.coerce.number().int().min(1),
   title: z.string().min(1),
   instruction: z.string().min(1),
-  relatedIngredientIds: z.array(z.string()).default([]),
+  relatedIngredientIds: z
+    .array(z.string())
+    .nullish()
+    .transform((v) => v ?? []),
 });
 
 export const RawDishDecompositionSchema = z
   .object({
     dishName: z.string().min(1),
     itemType: z.enum(ITEM_TYPES).catch("cooked_dish").default("cooked_dish"),
-    rejectionReason: z.string().optional(),
-    servings: z.number().int().min(1).max(12).default(2),
-    prepTimeMinutes: z.number().int().min(0).max(300).default(15),
-    cookTimeMinutes: z.number().int().min(0).max(480).default(30),
-    summary: z.string().min(1),
-    ingredients: z.array(RawIngredientSchema).default([]),
-    steps: z.array(RawRecipeStepSchema).default([]),
+    rejectionReason: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || undefined),
+    servings: z.coerce.number().int().min(1).max(12).catch(2).default(2),
+    prepTimeMinutes: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(300)
+      .catch(0)
+      .default(0),
+    cookTimeMinutes: z.coerce
+      .number()
+      .int()
+      .min(0)
+      .max(480)
+      .catch(0)
+      .default(0),
+    summary: z
+      .string()
+      .nullish()
+      .transform((v) => v?.trim() || "Phân tích thành phần dinh dưỡng."),
+    ingredients: z
+      .array(RawIngredientSchema)
+      .nullish()
+      .transform((v) => v ?? []),
+    steps: z
+      .array(RawRecipeStepSchema)
+      .nullish()
+      .transform((v) => v ?? []),
   })
   .superRefine((val, ctx) => {
     if (val.itemType !== "non_food" && val.ingredients.length < 1) {
