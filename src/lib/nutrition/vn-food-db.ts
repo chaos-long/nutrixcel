@@ -1,9 +1,7 @@
 import { normalizeVietnamese } from "@/lib/utils";
 import type { IngredientCategory } from "@/lib/medical/types";
 
-export interface FoodNutrientPer100g {
-  id: string;
-  aliases: string[];
+export interface FoodDensity {
   caloriesKcal: number;
   sodiumMg: number;
   addedSugarG: number;
@@ -12,11 +10,12 @@ export interface FoodNutrientPer100g {
   saturatedFatG: number;
 }
 
-/**
- * Reference nutrient density per 100g / 100ml for core Vietnamese culinary ingredients.
- * Sourced from Vietnamese Food Composition Table (National Institute of Nutrition - NIN)
- * and USDA FoodData Central.
- */
+export interface FoodNutrientPer100g extends FoodDensity {
+  id: string;
+  aliases: string[];
+}
+
+// Legacy per-100g estimates. A local catalog ID alone does not verify a source.
 export const VN_FOOD_DB: FoodNutrientPer100g[] = [
   // ---- Proteins ----
   {
@@ -161,6 +160,17 @@ export const VN_FOOD_DB: FoodNutrientPer100g[] = [
   },
 
   // ---- Seasonings & Sugars ----
+  // The amount denotes the sugars themselves, not the weight of a syrup.
+  {
+    id: "duong-don",
+    aliases: ["duong sucrose", "duong glucose", "duong tinh luyen", "sucrose glucose"],
+    caloriesKcal: 400,
+    sodiumMg: 0,
+    addedSugarG: 100,
+    potassiumMg: 0,
+    purineMg: 0,
+    saturatedFatG: 0,
+  },
   {
     id: "duong-cat",
     aliases: [
@@ -168,8 +178,6 @@ export const VN_FOOD_DB: FoodNutrientPer100g[] = [
       "duong trang",
       "duong nau",
       "duong phen",
-      "duong tinh luyen",
-      "duong sucrose",
       "sucrose",
       "glucose",
       "siro duong",
@@ -506,7 +514,7 @@ export const VN_FOOD_DB: FoodNutrientPer100g[] = [
   },
 ];
 
-const CATEGORY_FALLBACK: Record<IngredientCategory, Omit<FoodNutrientPer100g, "id" | "aliases">> = {
+const CATEGORY_FALLBACK: Record<IngredientCategory, FoodDensity> = {
   protein: { caloriesKcal: 150, sodiumMg: 70, addedSugarG: 0, potassiumMg: 260, purineMg: 120, saturatedFatG: 2.5 },
   vegetable: { caloriesKcal: 28, sodiumMg: 15, addedSugarG: 0, potassiumMg: 210, purineMg: 20, saturatedFatG: 0.1 },
   starch: { caloriesKcal: 140, sodiumMg: 20, addedSugarG: 0, potassiumMg: 80, purineMg: 18, saturatedFatG: 0.3 },
@@ -517,26 +525,53 @@ const CATEGORY_FALLBACK: Record<IngredientCategory, Omit<FoodNutrientPer100g, "i
   other: { caloriesKcal: 60, sodiumMg: 30, addedSugarG: 1, potassiumMg: 120, purineMg: 10, saturatedFatG: 0.5 },
 };
 
+// USDA FoodData Central SR Legacy reports total sugars but neither added
+// sugars nor purines for these foods. The lookup discloses both estimates.
+const FOOD_RECORDS = [
+  ...VN_FOOD_DB,
+  {
+    fdcId: "170172", aliases: ["nuoc cot dua", "sua dua", "coconut milk"],
+    caloriesKcal: 230, sodiumMg: 15, potassiumMg: 263, saturatedFatG: 21.1,
+  },
+  {
+    fdcId: "169756", aliases: ["gao trang", "gao te trang"],
+    caloriesKcal: 365, sodiumMg: 5, potassiumMg: 115, saturatedFatG: 0.18,
+  },
+  {
+    fdcId: "169757", aliases: ["com trang", "com te trang"],
+    caloriesKcal: 130, sodiumMg: 1, potassiumMg: 35, saturatedFatG: 0.077,
+  },
+];
+
 export function lookupFoodNutrients(
   name: string,
   category: IngredientCategory
-): Omit<FoodNutrientPer100g, "id" | "aliases"> {
-  const norm = normalizeVietnamese(name);
-  // Match longest alias first so "nuoc tuong it muoi" beats "nuoc tuong"
-  let best: FoodNutrientPer100g | null = null;
+): FoodDensity & { id?: string; sourceUrl?: string; fallbackMetrics?: (keyof FoodDensity)[] } {
+  const norm = ` ${normalizeVietnamese(name)
+    .replace(/[/-]+/g, " ")
+    .replace(/\bnam dui ga\b/g, "nam")
+    .replace(/\s+/g, " ")} `;
+  let best: (typeof FOOD_RECORDS)[number] | undefined;
   let bestLen = 0;
 
-  for (const entry of VN_FOOD_DB) {
+  for (const entry of FOOD_RECORDS) {
     for (const alias of entry.aliases) {
-      if (norm.includes(alias) && alias.length > bestLen) {
+      if (alias.length > bestLen && norm.includes(` ${alias} `)) {
         best = entry;
         bestLen = alias.length;
       }
     }
   }
 
-  if (best) return best;
-  return CATEGORY_FALLBACK[category] ?? CATEGORY_FALLBACK.other;
+  const fallback = CATEGORY_FALLBACK[category] ?? CATEGORY_FALLBACK.other;
+  if (!best) return fallback;
+  if (!("fdcId" in best)) return best;
+  return {
+    ...fallback, ...best,
+    id: `fdc-${best.fdcId}`,
+    sourceUrl: `https://fdc.nal.usda.gov/food-details/${best.fdcId}/nutrients`,
+    fallbackMetrics: ["addedSugarG", "purineMg"],
+  };
 }
 
 /**
@@ -552,7 +587,7 @@ export function estimateWeightGrams(params: {
   const normUnit = normalizeVietnamese(unit);
   const normName = normalizeVietnamese(name);
 
-  if (amount === null || amount <= 0) {
+  if (amount === null || !Number.isFinite(amount) || amount <= 0) {
     return category === "seasoning" ? 15 : 100;
   }
 
@@ -560,7 +595,7 @@ export function estimateWeightGrams(params: {
   if (normUnit === "g" || normUnit === "gr" || normUnit === "gram") return amount;
   if (normUnit === "kg") return amount * 1000;
   if (normUnit === "ml") {
-    // Deep frying oil only absorbs ~15% into food when fried
+    // Approximate retained oil for larger frying quantities.
     if (normName.includes("dau an") && amount >= 100) return amount * 0.2;
     return amount;
   }

@@ -6,12 +6,13 @@ import {
   formatGrabShoppingAgentText,
 } from "@/lib/shopping/shopping-builder";
 import {
+  buildShareableShoppingList,
   buildSupermarketLinks,
   formatZaloMarketChecklist,
   getDirectBuyUrl,
 } from "@/lib/shopping/supermarket-links";
 
-describe("Safe Shopping Builder & Live-Verified Links", () => {
+describe("Grocery projection and store URLs", () => {
   it("never includes blocked ingredients in the shopping list or Zalo/text export", () => {
     const { decomposition } = findDemoDishDecomposition("Thịt kho tàu", 2)!;
     const audited = runMedicalGuardrail({
@@ -28,11 +29,8 @@ describe("Safe Shopping Builder & Live-Verified Links", () => {
       ownedItemIds: new Set(),
     });
     const zaloText = formatZaloMarketChecklist({
-      title: audited.dishName,
       items: summary.items,
       ownedItemIds: new Set(),
-      excludedBlocked: summary.excludedBlocked,
-      protectionSummary: "Tiểu đường · Mỡ máu",
     });
 
     expect(summary.excludedBlocked.length).toBeGreaterThanOrEqual(2);
@@ -41,8 +39,13 @@ describe("Safe Shopping Builder & Live-Verified Links", () => {
     );
     expect(summary.items.some((i) => i.name.includes("Đường cát"))).toBe(false);
     expect(grabText.toLowerCase()).not.toContain("ba chỉ");
-    expect(zaloText).toContain("KHÔNG MUA");
-    expect(zaloText).toContain("[Quầy");
+    expect(zaloText).not.toBe("");
+    expect(zaloText).not.toContain(audited.dishName);
+    expect(zaloText).not.toMatch(/KHÔNG MUA|Quầy|ba chỉ|đường cát|tiểu đường|mỡ máu|bệnh nền|thuốc/i);
+    for (const item of summary.excludedBlocked) {
+      expect(zaloText).not.toContain(item.name);
+      expect(zaloText).not.toContain(item.reason);
+    }
   });
 
   it("swaps in the safe substitute when accepted and filters owned items out", () => {
@@ -72,9 +75,16 @@ describe("Safe Shopping Builder & Live-Verified Links", () => {
       ownedItemIds: new Set(subItem ? [subItem.id] : []),
     });
     expect(textWithOwned.toLowerCase()).not.toContain("nạc thăn");
+    const shared = buildShareableShoppingList(summary.items);
+    expect(shared.some((item) => item.name.toLowerCase().includes("nạc thăn"))).toBe(true);
+    expect(JSON.stringify(shared)).not.toMatch(/ba chỉ|thay thế|thay cho|hồ sơ/i);
+    expect(formatZaloMarketChecklist({
+      items: summary.items,
+      ownedItemIds: new Set([subItem!.id]),
+    })).not.toContain("nạc thăn");
   });
 
-  it("constructs live-verified URLs for Google Shopping VN, Farmers Market, Organica, and Tiki", () => {
+  it("constructs product search URLs for Google Shopping VN, Farmers Market, Organica, and Tiki", () => {
     const links = buildSupermarketLinks("ức gà phi lê tươi");
     expect(links.googleShopping).toBe(
       "https://www.google.com/search?hl=vi&gl=vn&q=%E1%BB%A9c+g%C3%A0+phi+l%C3%AA+t%C6%B0%C6%A1i&udm=28"

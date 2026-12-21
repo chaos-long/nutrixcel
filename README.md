@@ -1,87 +1,72 @@
 # NutriXcel
 
-Web application for screening cooking ingredients and packaged food labels against chronic health conditions, prescription medications, and personal allergies.
+A privacy-aware Vietnamese meal checker. NutriXcel helps households review recipe ingredients and packaged food labels against selected health conditions, medications and allergies.
 
-Live demo: https://nutrixcel.vercel.app (GitHub Pages mirror: https://chaos-long.github.io/nutrixcel/)
+![NutriXcel meal checker](docs/assets/home-desktop.webp)
 
-Instead of prescribing fixed meal plans, users enter the dish they want to cook or the ingredient list from a packaged product. The app separates LLM-based text extraction from a deterministic nutrition rule engine with citations from WHO, ADA, AHA, KDIGO, NKF, ACR, FDA, and the Vietnam National Institute of Nutrition.
+## Try it on your computer
 
-## Features
+Use Node.js 22 and npm. A fresh installation needs no credentials.
 
-- **Dish ingredient audit (`/`)**: Enter a dish name and serving count to extract ingredients and cooking steps, then classify each item into Block, Caution, or Safe with suggested substitutes.
-- **Nutrition estimator and split-cooking guide**: Estimates per-serving sodium, free sugars, potassium, purine, saturated fat, and calories before and after ingredient swaps, and identifies when to separate a portion for family members with dietary restrictions.
-- **Drug-food interactions**: Checks ingredients against 6 common chronic medication classes (Statins, Calcium Channel Blockers, Metformin, Warfarin, ACEi/ARB, and Allopurinol).
-- **Household profiles and BMI (`/profile`)**: Store multiple family members to evaluate a shared meal together, track allergies, and calculate Asian-cutoff BMI (IDI & WPRO), BMR, and TDEE.
-- **Packaged food label scanner (`/scanner`)**: Detects E-number/INS additives (inorganic phosphates E338-E452, purine flavor enhancers E627/E631, hidden sugars such as HFCS and maltodextrin) from pasted text, Open Food Facts barcodes, or label photos.
-- **Daily nutrition budget and checkup report (`/diary`)**: Aggregates daily intake against condition-specific ceilings, tracks a 7-day history, and generates a printable checkup summary.
-- **Meal tray and grocery list**: Combine up to 4 dishes in one meal to flag cumulative nutrient load and build a filtered grocery list with direct search links (Google Shopping VN, Farmers Market, Organica, Tiki), aisle grouping, Zalo share, and PNG export.
-- **Medical references (`/medical-sources`)**: Displays all active blocking/caution rules along with links to their clinical sources.
-
-## Stack
-
-- Next.js 15 (App Router), React 19, TypeScript
-- Tailwind CSS v4, Radix UI (shadcn/ui), Zod
-- Vitest
-
-## Local Development
-
-Requires Node.js >= 20.
-
-```bash
-npm install
-npm run dev
-```
-
-Open `http://localhost:3000`.
-
-### AI API Configuration (Optional)
-
-Without an API key, the app runs in Offline Demo mode using a built-in dataset of Vietnamese dishes and sample product labels. To parse arbitrary dishes or run Vision OCR on label photos, copy `.env.example` to `.env.local`:
-
-```bash
-cp .env.example .env.local
-```
-
-```env
-AI_PROVIDER=gemini
-GEMINI_API_KEY=your_api_key
-GEMINI_MODEL=gemini-3.5-flash-lite
-```
-
-Also supports `openai` (`OPENAI_API_KEY`) and `openrouter` (`OPENROUTER_API_KEY`). Keys can alternatively be entered in the AI Settings dialog in the UI (stored only in browser local storage).
-
-## Testing and Build
-
-```bash
-npm test
-npm run lint
-npx tsc --noEmit
+```sh
+npm ci
 npm run build
+npm run start:local
 ```
 
-## Project Structure
+Open [the Vietnamese application](http://127.0.0.1:3001) or the [English interactive demo](http://127.0.0.1:3001/demo). The local start command binds to 127.0.0.1 on port 3001. For development, `npm run dev -- --port 3001` uses a separate build directory. Stop the running server before starting another on its port.
 
-```text
-src/
-├── app/
-│   ├── page.tsx                  # Dish search and ingredient guardrail
-│   ├── scanner/page.tsx          # Additive, barcode, and label scanner
-│   ├── diary/page.tsx            # Daily budget and 7-day checkup report
-│   ├── profile/page.tsx          # Family profiles, conditions, meds, BMI
-│   ├── medical-sources/page.tsx  # Full rule catalog and source citations
-│   └── api/
-│       ├── analyze-dish/route.ts # Dish parsing (AI/Demo) + guardrail run
-│       └── scan-label/route.ts   # Open Food Facts lookup & Vision OCR
-├── components/                   # Feature components and UI primitives
-├── hooks/                        # Client state for profiles and diary
-└── lib/
-    ├── medical/                  # Condition rules, drug interactions, additives, meal tray
-    ├── nutrition/                # Vietnamese food composition table and estimator
-    ├── ai/                       # Prompts, schemas, and multi-provider adapters
-    └── shopping/                 # Filtered grocery builder, store links, PNG export
-tests/                            # Vitest unit tests
+### Explore the features
+
+| Page | What to try |
+| --- | --- |
+| Meal checker | Choose a fictional profile and a sample recipe, or search by dish name in Vietnamese or English. Review flagged ingredients, substitutions and estimated nutrition. Combine up to four dishes and preview a grocery list. |
+| Unlisted recipe | Search “Gà xào sả ớt” and confirm its locally recognized ingredients. Add quantities and missing items. For other recipes, paste your own ingredient list or use optional AI extraction. |
+| Label scanner | Read an EAN/UPC barcode from a photo locally in the browser, confirm the code for product lookup, or paste ingredients and nutrition values. Label OCR asks for approval of the image and recipient. |
+| Household profile | Choose conditions, medication groups and allergies for household members. Enable storage only on a private device. |
+| Diary | Record portions, compare daily nutrient estimates with illustrative references, and print seven days of totals. |
+| English demo | Change a fictional egg allergy, inspect rule matches, and see the exact grocery fields that could be shared. |
+
+[Watch the one-minute interactive demo recording](docs/assets/nutrixcel-demo.webm).
+
+## Architecture
+
+- Next.js 15, React, TypeScript, Tailwind CSS, Radix UI and local fonts.
+- Browser-side recipe matching, ingredient drafting, rule evaluation and estimates.
+- Separate opt-in browser persistence and explicit approval for network lookups.
+- Strict request schemas, provider-bound consent, bounded input and upstream responses, server-side keys and metadata removal before OCR forwarding.
+- Explicit grocery projection to product name and quantity. API extraction results are untrusted until reviewed by the user.
+
+[Threat model](docs/security.md) · [Privacy controls](docs/privacy.md) · [Engineering vocabulary](docs/engineering-vocabulary.md)
+
+## Optional AI extraction
+
+Use the VI / EN control to switch the application language. The default provider is `demo`. The local library includes 20 curated dishes and beverages. New dish names can suggest explicitly named ingredients, and any recipe can be entered or pasted for review. A name alone may leave out ingredients and quantities.
+
+To enable a third-party recipe or image extraction service, configure `AI_PROVIDER` and its corresponding server-side key and model in a private `.env.local`, using [the example](.env.example). Restart the server. The app supports Gemini, OpenAI and OpenRouter. Keep credentials in the server environment. For a dish outside the local library, the enabled Gemini provider offers an editable ingredient draft. Every live extraction requires a preview and confirmation. The server-side Gemini API requires a separately configured key; the Antigravity login used for development does not supply application credentials. The server also verifies the selected provider name. Barcode lookup uses Open Food Facts independently.
+
+## Reproduce the evidence
+
+The [local manager](docs/antigravity.md) is optional for development. Its tests run offline. Running the web app and reproducing the checks below requires no Antigravity account.
+
+```sh
+python3 scripts/check_pstack.py
+python3 scripts/check_agent_models.py
+python3 scripts/test_antigravity.py
+node scripts/check-localization.mjs
+npm run lint
+npm run typecheck
+npm test
+npm run evaluate
+npm run build
+npx playwright install chromium
+npm run test:e2e
+npm run build:static
+npm run test:static
 ```
 
-## Medical Disclaimer
+The comparison runner requires the original Git history. The static export lives in `out/` and works under `/nutrixcel/` without the API routes. The browser suite uses Chromium, simulated provider responses and fictional profiles. The project-local [verification skill](.cursor/skills/verify-nutrixcel/SKILL.md) describes the journeys and evidence.
 
-NutriXcel is intended for dietary screening and educational reference based on public clinical nutrition guidelines. It does not replace medical diagnosis or individualized physician advice.
+See the [screening evaluation](evaluation/README.md) and [verification record](docs/verification.md) for measured results and limitations.
+
+NutriXcel is an educational prototype. Ingredient names and recipe templates cannot establish the safety of a food. The rule thresholds, approximations and clinical advice require qualified review before medical use. The app shares access to saved data within a browser origin and has no account authentication. Local hosting is the supported demonstration environment.

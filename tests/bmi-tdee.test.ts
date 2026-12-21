@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculateBmiAndTdee } from "@/lib/health/bmi-tdee";
+import { calculateBmiAndTdee, hasAdultMeasurements } from "@/lib/health/bmi-tdee";
 
 describe("BMI & TDEE Calculator (Asian IDI & WPRO standard)", () => {
   it("computes male normal Asian BMI correctly (fixing v1 gender bug)", () => {
@@ -58,4 +58,12 @@ describe("BMI & TDEE Calculator (Asian IDI & WPRO standard)", () => {
     expect(obese.bmi).toBe(28.3);
     expect(obese.asianCategory.tone).toBe("blocked");
   });
+});
+
+it("does not apply adult measurements to missing, underage, fractional-age or invalid inputs", () => {
+  const base = { age: 30, heightCm: 160, weightKg: 60, gender: "female", activityLevel: "light" } as const;
+  expect(hasAdultMeasurements(base)).toBe(true);
+  for (const change of [{ age: 0 }, { age: 19 }, { age: 30.5 }, { weightKg: 0 }, { heightCm: 600 }]) {
+    expect(hasAdultMeasurements({ ...base, ...change })).toBe(false);
+  }
 });

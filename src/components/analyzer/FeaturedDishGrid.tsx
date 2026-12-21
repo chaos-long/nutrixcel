@@ -1,139 +1,90 @@
 "use client";
 
-import * as React from "react";
-import { Clock } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ArrowRight } from "lucide-react";
 import { useHealthProfile } from "@/hooks/use-health-profile";
-import {
-  FEATURED_DEMO_DISHES,
-  findDemoDishDecomposition,
-} from "@/lib/ai/demo-recipes";
+import { FEATURED_DEMO_DISHES, findDemoDishDecomposition } from "@/lib/ai/demo-recipes";
+import { useLocale } from "@/lib/i18n/locale";
+import { translateDomainText } from "@/lib/i18n/text";
 import { runMedicalGuardrail } from "@/lib/medical/guardrail-engine";
 import { cn } from "@/lib/utils";
 
-interface FeaturedDishGridProps {
-  onSelectDish: (dishName: string) => void;
-  loading: boolean;
-}
+const filters = [
+  { nameVi: "Tất cả", nameEn: "All", categories: [] },
+  { nameVi: "Món kho", nameEn: "Braised", categories: ["Món kho"] },
+  { nameVi: "Món nước", nameEn: "Soups", categories: ["Món canh", "Món nước"] },
+  { nameVi: "Món khác", nameEn: "Other", categories: ["Món gỏi", "Món chiên", "Ăn lành mạnh"] },
+];
 
-/**
- * Modern editorial Vietnamese dish photo gallery (Airbnb / NYT Cooking inspired).
- * Every card live-computes a real-time clinical safety badge against the user's
- * active conditions, medications, and allergies in <1ms.
- */
-export function FeaturedDishGrid({
-  onSelectDish,
-  loading,
-}: FeaturedDishGridProps) {
-  const { profile } = useHealthProfile();
-
-  const cards = React.useMemo(() => {
-    const activeConditions = profile.conditions;
-    const activeMedications = profile.medications;
-    const activeAllergies = profile.allergies;
-
-    return FEATURED_DEMO_DISHES.flatMap((dish) => {
-      const matched = findDemoDishDecomposition(dish.name, 2);
-      if (!matched) return [];
-      const { decomposition } = matched;
-      const audit = runMedicalGuardrail({
-        decomposition,
-        activeConditions,
-        activeMedications,
-        activeAllergies,
-        sourceMode: "demo_offline",
-        providerLabel: "Preview",
-      });
-
-      const hasMedFlag = audit.ingredients.some((i) =>
-        i.flags.some((f) => f.flagType === "medication")
-      );
-
-      return [
-        {
-          ...dish,
-          blocked: audit.counts.blocked,
-          caution: audit.counts.caution,
-          verdict: audit.verdict,
-          hasMedFlag,
-        },
-      ];
+export function FeaturedDishGrid({ onSelectDish }: { onSelectDish: (name: string) => void }) {
+  const { locale, t } = useLocale();
+  const [filter, setFilter] = useState(filters[0]);
+  const { profile, activeMembers } = useHealthProfile();
+  const cards = useMemo(() => FEATURED_DEMO_DISHES.map(dish => {
+    if (!profile.conditions.length && !profile.medications.length && !profile.allergies.length) return { dish };
+    const data = findDemoDishDecomposition(dish.name, 2);
+    if (!data?.exactMatch) return { dish };
+    const { counts } = runMedicalGuardrail({
+      decomposition: data.decomposition,
+      activeConditions: profile.conditions, activeMedications: profile.medications,
+      activeAllergies: profile.allergies, activeMembers, sourceMode: "demo_offline", providerLabel: "Mẫu",
     });
-  }, [profile.conditions, profile.medications, profile.allergies]);
+    return { dish, counts };
+  }), [profile, activeMembers]);
 
   return (
-    <section className="space-y-5">
-      <div className="flex items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-lg font-bold text-neutral-900">
-            Món Việt phổ biến
-          </h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Chọn nhanh một món để xem nguyên liệu bị chặn, cách tách nồi và mua
-            nguyên liệu an toàn
-          </p>
+    <section aria-labelledby="gallery-title" className="border-t-2 border-foreground pt-2.5 sm:pt-4">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1.5">
+        <h2 id="gallery-title" className="font-display text-[1.375rem] font-medium leading-tight tracking-[-0.02em] text-foreground sm:text-[1.75rem]">
+          {t("Món Việt quen thuộc", "Familiar Vietnamese dishes")}
+        </h2>
+        <div role="group" aria-label={t("Lọc theo loại món", "Filter by dish type")} className="flex flex-wrap gap-x-3 gap-y-1 sm:gap-x-4">
+          {filters.map(item => (
+            <button
+              key={item.nameVi}
+              type="button"
+              aria-pressed={item === filter}
+              onClick={() => setFilter(item)}
+              className={cn(
+                "min-h-8 border-b-2 pb-0.5 text-xs font-medium transition-colors sm:text-sm",
+                item === filter
+                  ? "border-primary font-semibold text-primary"
+                  : "border-transparent text-muted-foreground hover:text-foreground"
+              )}
+            >
+              {t(item.nameVi, item.nameEn)}
+            </button>
+          ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map((dish) => {
-          const badgeStyle =
-            dish.blocked > 0
-              ? {
-                  dot: "bg-red-500",
-                  text: "text-red-700",
-                  label: dish.hasMedFlag
-                    ? `Kỵ thuốc · Chặn ${dish.blocked}`
-                    : `Chặn ${dish.blocked} mục`,
-                }
-              : dish.caution > 0
-                ? {
-                    dot: "bg-amber-500",
-                    text: "text-amber-800",
-                    label: `Lưu ý ${dish.caution} mục`,
-                  }
-                : {
-                    dot: "bg-emerald-500",
-                    text: "text-emerald-700",
-                    label: "An toàn",
-                  };
-
+      <div className="mt-2 grid divide-y divide-border border-t border-border sm:mt-3 md:grid-cols-2 md:gap-x-8 md:divide-y-0">
+        {cards.filter(({ dish }) => !filter.categories.length || filter.categories.includes(dish.categoryLabel)).map(({ dish, counts }) => {
+          const flagged = counts ? counts.blocked + counts.caution : 0;
           return (
             <button
               key={dish.name}
               type="button"
-              disabled={loading}
               onClick={() => onSelectDish(dish.name)}
-              className="group flex flex-col text-left cursor-pointer disabled:opacity-50 focus:outline-none"
+              className="group flex w-full items-center justify-between gap-3 py-2.5 text-left transition-colors hover:bg-muted/60 md:border-b md:border-border md:px-2 md:py-3.5"
             >
-              {/* Crisp 4:3 food photography */}
-              <div className="relative aspect-[4/3] w-full overflow-hidden rounded-2xl bg-neutral-100 ring-1 ring-black/5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={dish.imageUrl}
-                  alt={dish.name}
-                  className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                />
-
-                {/* Live floating safety badge */}
-                <div className="absolute top-3 left-3 inline-flex items-center gap-1.5 rounded-full bg-white/92 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md shadow-xs">
-                  <span className={cn("size-1.5 rounded-full", badgeStyle.dot)} />
-                  <span className={badgeStyle.text}>{badgeStyle.label}</span>
-                </div>
-              </div>
-
-              {/* Clean Airbnb-style card caption */}
-              <div className="mt-3 flex items-baseline justify-between gap-2">
-                <h3 className="text-[15px] font-semibold text-neutral-900 group-hover:underline decoration-neutral-400 underline-offset-4 truncate">
-                  {dish.name}
-                </h3>
-                <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-neutral-500">
-                  <Clock className="size-3" />
-                  {dish.totalMinutes}p
+              <span className="min-w-0 flex-1 space-y-0.5">
+                <span className="block text-[15px] font-semibold leading-snug text-foreground group-hover:text-primary sm:text-base">
+                  {translateDomainText(dish.name, locale)}
                 </span>
-              </div>
-              <p className="mt-0.5 text-xs text-neutral-500 line-clamp-1">
-                {dish.hint}
-              </p>
+                <span className="block text-xs leading-snug text-muted-foreground sm:text-[13px]">
+                  {translateDomainText(dish.hint, locale)}
+                </span>
+              </span>
+              <span className="flex shrink-0 flex-col items-end gap-0.5 text-right text-xs tabular-nums text-muted-foreground">
+                <span>{dish.totalMinutes} {t("phút", "min")}</span>
+                {flagged > 0 && (
+                  <span className={cn("font-semibold", counts?.blocked ? "text-blocked" : "text-caution")}>
+                    {flagged} {t("cần xem", "to review")}
+                  </span>
+                )}
+              </span>
+              <ArrowRight aria-hidden="true" size={16} className="shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
             </button>
           );
         })}

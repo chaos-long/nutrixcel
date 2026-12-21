@@ -1,6 +1,6 @@
-import { normalizeVietnamese } from "@/lib/utils";
 import {
   buildSafeShoppingList,
+  mergeGroceries,
   type ExcludedBlockedItem,
   type SafeShoppingItem,
 } from "@/lib/shopping/shopping-builder";
@@ -50,7 +50,7 @@ export function evaluateMealTray(params: {
   const potassiumDishes = new Set<string>();
   const purineDishes = new Set<string>();
 
-  const mergedByNormQuery = new Map<string, SafeShoppingItem>();
+  const shoppingItems: SafeShoppingItem[] = [];
   const mergedExcludedBlocked: ExcludedBlockedItem[] = [];
 
   for (const entry of entries) {
@@ -96,38 +96,10 @@ export function evaluateMealTray(params: {
     );
     mergedExcludedBlocked.push(...summary.excludedBlocked);
 
-    for (const item of summary.items) {
-      const key = normalizeVietnamese(item.purchaseQuery);
-      const existing = mergedByNormQuery.get(key);
-      if (!existing) {
-        mergedByNormQuery.set(key, {
-          ...item,
-          id: `tray-${key}`,
-          fromDishes: [dishName],
-        });
-      } else {
-        const dishes = Array.from(
-          new Set([...(existing.fromDishes ?? []), dishName])
-        );
-        const qtyParts = new Set(
-          [existing.quantityText, item.quantityText].filter(Boolean)
-        );
-        mergedByNormQuery.set(key, {
-          ...existing,
-          fromDishes: dishes,
-          quantityText: Array.from(qtyParts).join(" + "),
-          status:
-            existing.status === "substitute" || item.status === "substitute"
-              ? "substitute"
-              : existing.status === "caution" || item.status === "caution"
-                ? "caution"
-                : "safe",
-        });
-      }
-    }
+    shoppingItems.push(...summary.items);
   }
 
-  // Evaluate multi-dish cumulative thresholds
+  // These are co-occurring tags, not measured exposure or clinical thresholds.
   if (
     entries.length >= 2 &&
     sodiumDishes.size >= 2 &&
@@ -136,10 +108,10 @@ export function evaluateMealTray(params: {
   ) {
     cumulativeWarnings.push({
       id: "cumulative-sodium",
-      severity: "blocked",
-      title: `Cảnh báo cộng dồn Natri (${sodiumDishes.size} món mặn trong cùng bữa)`,
+      severity: "caution",
+      title: `${sodiumDishes.size} món có nguyên liệu được đánh dấu nhiều natri`,
       detail:
-        "Từng món riêng lẻ chỉ cần giảm mặn, nhưng ăn cùng lúc nhiều món có nước mắm/hạt nêm/dầu hào sẽ dễ vượt trần 2.000 mg natri/ngày (WHO). Nên giữ tối đa 1 món kho/mặn nhẹ, món còn lại nấu hoàn toàn không muối.",
+        "Kiểm tra lượng gia vị và khẩu phần ở từng món. Số món không cho biết tổng lượng natri đã dùng.",
       involvedDishes: Array.from(sodiumDishes),
     });
   }
@@ -153,9 +125,9 @@ export function evaluateMealTray(params: {
     cumulativeWarnings.push({
       id: "cumulative-glycemic-load",
       severity: "caution",
-      title: `Cảnh báo cộng dồn tinh bột GI cao (${carbDishes.size} món)`,
+      title: `${carbDishes.size} món có nguyên liệu được đánh dấu nhiều đường hoặc tinh bột`,
       detail:
-        "Bữa ăn có nhiều nguồn tinh bột hấp thu nhanh cùng lúc dễ đẩy đường huyết sau ăn tăng vọt. Nên chỉ chọn 1 nguồn tinh bột chính và ăn kèm rau xanh trước.",
+        "Đối chiếu lượng đường và tinh bột trong từng phần ăn. Ứng dụng không dự đoán đường huyết sau ăn.",
       involvedDishes: Array.from(carbDishes),
     });
   }
@@ -168,10 +140,10 @@ export function evaluateMealTray(params: {
   ) {
     cumulativeWarnings.push({
       id: "cumulative-potassium",
-      severity: "blocked",
-      title: `Cảnh báo cộng dồn Kali (${potassiumDishes.size} món giàu Kali)`,
+      severity: "caution",
+      title: `${potassiumDishes.size} món có nguyên liệu được đánh dấu nhiều kali`,
       detail:
-        "Kết hợp nhiều món chứa cà chua, khoai tây, rau muống hoặc nước dừa trong một bữa làm tăng nguy cơ tăng Kali máu ở người suy thận hoặc đang dùng thuốc ACEi/ARB.",
+        "Đối chiếu từng khẩu phần với hướng dẫn cá nhân của bác sĩ. Đếm nguyên liệu không xác định được nồng độ kali trong máu.",
       involvedDishes: Array.from(potassiumDishes),
     });
   }
@@ -185,9 +157,9 @@ export function evaluateMealTray(params: {
     cumulativeWarnings.push({
       id: "cumulative-purine",
       severity: "caution",
-      title: `Cảnh báo cộng dồn Purin (${purineDishes.size} món chứa thịt đỏ)`,
+      title: `${purineDishes.size} món có nguyên liệu cần xem lại về purin`,
       detail:
-        "Giữ tổng lượng thịt đỏ của cả mâm cơm không quá 80–100g/người để hạn chế tăng axit uric sau bữa ăn.",
+        "Kiểm tra lượng thịt đỏ hoặc hải sản trong các món này. Số món không cho biết tổng lượng purin trong khẩu phần.",
       involvedDishes: Array.from(purineDishes),
     });
   }
@@ -195,7 +167,7 @@ export function evaluateMealTray(params: {
   return {
     dishCount: entries.length,
     cumulativeWarnings,
-    mergedShoppingItems: Array.from(mergedByNormQuery.values()),
+    mergedShoppingItems: mergeGroceries(shoppingItems, true),
     mergedExcludedBlocked,
   };
 }

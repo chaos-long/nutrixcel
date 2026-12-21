@@ -92,9 +92,12 @@ export interface MedicationDefinition {
 
 export interface SafeSubstitute {
   name: string;
+  nameEn?: string;
   purchaseQuery: string;
   ratioHint: string;
+  ratioHintEn?: string;
   cookingTip: string;
+  cookingTipEn?: string;
 }
 
 export interface ContraindicationRule {
@@ -130,11 +133,14 @@ export interface MedicationInteractionRule {
 export interface RawIngredient {
   id: string;
   name: string;
+  nameEn?: string;
   amount: number | null;
   unit: string;
   displayQuantity: string;
+  displayQuantityEn?: string;
   category: IngredientCategory;
   role: string;
+  roleEn?: string;
   purchaseQuery: string;
   riskTags: RiskTag[];
   isOptional?: boolean;
@@ -144,18 +150,23 @@ export interface RawIngredient {
 export interface RawRecipeStep {
   stepNumber: number;
   title: string;
+  titleEn?: string;
   instruction: string;
+  instructionEn?: string;
   relatedIngredientIds: string[];
 }
 
 export interface RawDishDecomposition {
   dishName: string;
+  dishNameEn?: string;
   itemType?: ItemType;
   rejectionReason?: string;
+  rejectionReasonEn?: string;
   servings: number;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   summary: string;
+  summaryEn?: string;
   ingredients: RawIngredient[];
   steps: RawRecipeStep[];
 }
@@ -213,11 +224,13 @@ export type DishVerdict = "safe" | "needs_modification" | "high_risk";
 
 export interface DishAnalysisResult {
   dishName: string;
+  dishNameEn?: string;
   itemType: ItemType;
   servings: number;
   prepTimeMinutes: number;
   cookTimeMinutes: number;
   summary: string;
+  summaryEn?: string;
   sourceMode: "live_ai" | "demo_offline";
   providerLabel: string;
   activeConditions: ConditionId[];

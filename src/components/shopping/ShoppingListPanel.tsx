@@ -1,16 +1,27 @@
 "use client";
 
 import * as React from "react";
-import { ArrowUpRight, Check, Download, Share2, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Copy, Download, Eye, LockKeyhole, Share2, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { CONDITIONS_MAP } from "@/lib/medical/conditions";
-import { MEDICATIONS_MAP } from "@/lib/medical/medications";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import {
   evaluateMealTray,
   type MealTrayDishEntry,
 } from "@/lib/medical/meal-tray";
+import { useLocale } from "@/lib/i18n/locale";
+import { formatShoppingQuantity, getDishDisplayName } from "@/lib/i18n/presentation";
+import { translateDomainText } from "@/lib/i18n/text";
 import type {
   AuditedIngredient,
   ConditionId,
@@ -19,16 +30,22 @@ import type {
 import { downloadShoppingCardPng } from "@/lib/shopping/export-card-png";
 import {
   buildSafeShoppingList,
+  type SafeShoppingItem,
   MARKET_AISLE_LABELS,
   MARKET_AISLE_ORDER,
 } from "@/lib/shopping/shopping-builder";
 import {
-  formatZaloMarketChecklist,
+  buildShareableShoppingList,
+  formatShoppingListText,
   getDirectBuyUrl,
   STORE_PROVIDERS,
   type StoreProviderId,
 } from "@/lib/shopping/supermarket-links";
 import { cn } from "@/lib/utils";
+
+function productKey(item: SafeShoppingItem) {
+  return JSON.stringify([item.purchaseQuery, item.quantityText]);
+}
 
 interface ShoppingListPanelProps {
   dishName: string;
@@ -44,7 +61,6 @@ interface ShoppingListPanelProps {
 
 export function ShoppingListPanel({
   dishName,
-  servings,
   activeConditions,
   activeMedications,
   ingredients,
@@ -53,13 +69,14 @@ export function ShoppingListPanel({
   mealTray,
   onRemoveFromTray,
 }: ShoppingListPanelProps) {
+  const { locale, t } = useLocale();
+  const checkboxId = React.useId();
   const [selectedStore, setSelectedStore] =
     React.useState<StoreProviderId>("google_shopping");
   const [scope, setScope] = React.useState<"single" | "tray">("single");
-  const [ownedItemIds, setOwnedItemIds] = React.useState<Set<string>>(
-    () => new Set()
-  );
-  const [sharedJustNow, setSharedJustNow] = React.useState(false);
+  // A row ID survives ingredient edits. Ownership applies only to the product
+  // and quantity the shopper actually checked, including merged tray rows.
+  const [owned, setOwned] = React.useState<Map<string, string>>(() => new Map());
 
   React.useEffect(() => {
     if (mealTray.length === 0 && scope === "tray") {
@@ -68,7 +85,7 @@ export function ShoppingListPanel({
   }, [mealTray.length, scope]);
 
   React.useEffect(() => {
-    setOwnedItemIds(new Set());
+    setOwned(new Map());
   }, [dishName, scope]);
 
   const singleShopping = React.useMemo(
@@ -96,138 +113,132 @@ export function ShoppingListPanel({
       ? trayEval.mergedExcludedBlocked
       : singleShopping.excludedBlocked;
 
-  const toBuyCount = activeItems.filter((i) => !ownedItemIds.has(i.id)).length;
+  const ownedItemIds = React.useMemo(() => new Set(
+    activeItems.filter(item => owned.get(item.id) === productKey(item)).map(item => item.id)
+  ), [activeItems, owned]);
 
-  const protectionLabels = React.useMemo(() => {
-    const conds = activeConditions.map((c) => CONDITIONS_MAP[c].shortName);
-    const meds = activeMedications.map((m) => MEDICATIONS_MAP[m].shortName);
-    return [...conds, ...meds];
-  }, [activeConditions, activeMedications]);
-
-  const sheetTitle =
-    scope === "tray" && mealTray.length > 0
-      ? `Mâm cơm (${mealTray.length} món)`
-      : dishName;
+  const shareItems = React.useMemo(
+    () => buildShareableShoppingList(activeItems, ownedItemIds),
+    [activeItems, ownedItemIds]
+  );
+  const toBuyCount = shareItems.length;
+  const shareText = formatShoppingListText(shareItems);
 
   const activeStoreMeta =
     STORE_PROVIDERS.find((s) => s.id === selectedStore) ?? STORE_PROVIDERS[0];
 
-  const toggleOwned = (id: string) => {
-    setOwnedItemIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
+  const toggleOwned = (item: SafeShoppingItem) => {
+    setOwned(prev => {
+      const next = new Map(prev);
+      if (next.get(item.id) === productKey(item)) next.delete(item.id);
+      else next.set(item.id, productKey(item));
       return next;
     });
   };
 
-  const handleShareZalo = async () => {
-    const text = formatZaloMarketChecklist({
-      title: sheetTitle,
-      items: activeItems,
-      ownedItemIds,
-      excludedBlocked: activeExcluded,
-      protectionSummary: protectionLabels.join(" · "),
-    });
-    if (!text) {
-      toast.info("Không còn nguyên liệu nào cần mua.");
-      return;
-    }
-
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `Đi chợ an toàn — ${sheetTitle}`,
-          text,
-        });
-        return;
-      } catch {
-        // Fallback to clipboard
-      }
-    }
-
+  const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(text);
-      setSharedJustNow(true);
-      toast.success("Đã sao chép danh sách chia theo quầy chợ — dán thẳng vào Zalo!");
-      setTimeout(() => setSharedJustNow(false), 2500);
+      await navigator.clipboard.writeText(shareText);
+      toast.success(t("Đã sao chép danh sách đi chợ.", "Shopping list copied."));
     } catch {
-      toast.error("Không thể truy cập clipboard.");
+      toast.error(
+        t(
+          "Không thể sao chép. Bạn có thể chọn văn bản trong bản xem trước.",
+          "Could not copy. You can select the text in the preview."
+        )
+      );
+    }
+  };
+
+  const handleShare = async () => {
+    try {
+      await navigator.share({ text: shareText });
+    } catch (error) {
+      if (error instanceof Error && error.name === "AbortError") return;
+      toast.error(
+        t(
+          "Không thể chia sẻ danh sách. Bạn có thể thử sao chép.",
+          "Could not share the list. Try copying it instead."
+        )
+      );
     }
   };
 
   const handleDownloadPng = () => {
-    const ok = downloadShoppingCardPng({
-      dishName: sheetTitle,
-      subtitle:
-        scope === "tray"
-          ? mealTray.map((m) => m.result.dishName).join(" + ")
-          : `Khẩu phần ${servings} người · ${toBuyCount} nguyên liệu cần mua`,
-      protectionLabels,
-      items: activeItems,
-      ownedItemIds,
-      blockedCount: activeExcluded.length,
-    });
-    if (ok) {
-      toast.success("Đã lưu thẻ ảnh danh sách đi chợ (PNG).");
+    try {
+      if (downloadShoppingCardPng(shareItems)) {
+        toast.success(t("Đã tạo ảnh danh sách đi chợ.", "Shopping list image created."));
+        return;
+      }
+    } catch {
+      // Canvas export may be disabled in private browsing.
     }
+    toast.error(
+      t(
+        "Không thể tạo ảnh. Bạn có thể thử sao chép danh sách.",
+        "Could not create image. Try copying the list instead."
+      )
+    );
   };
 
   const renderItemRow = (item: (typeof activeItems)[number]) => {
+    const itemCheckboxId = `${checkboxId}-${encodeURIComponent(item.id)}`;
     const isOwned = ownedItemIds.has(item.id);
     const isOnline = selectedStore !== "market";
     const buyHref = isOnline
       ? getDirectBuyUrl(selectedStore, item.purchaseQuery)
       : undefined;
+    const displayQuery = translateDomainText(item.purchaseQuery, locale);
 
     return (
       <li
         key={item.id}
         className={cn(
-          "flex items-start gap-3 py-3 transition-opacity",
-          isOwned && "opacity-45"
+          "flex items-start gap-3 py-3",
+          isOwned && "bg-muted/60"
         )}
       >
         <Checkbox
+          id={itemCheckboxId}
           checked={isOwned}
-          onCheckedChange={() => toggleOwned(item.id)}
-          className="mt-0.5"
-          aria-label={`Đã có sẵn ${item.purchaseQuery}`}
+          onCheckedChange={() => toggleOwned(item)}
+          className="mt-0.5 size-5"
+          aria-label={t(`Đã có sẵn ${item.purchaseQuery}`, `Already have ${displayQuery}`)}
         />
 
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
-            <span
+            <label htmlFor={itemCheckboxId}
               className={cn(
-                "text-sm font-medium leading-snug",
-                isOwned ? "line-through text-neutral-400" : "text-neutral-900"
+                "min-w-0 cursor-pointer text-sm font-medium leading-snug",
+                isOwned ? "line-through text-muted-foreground" : "text-foreground"
               )}
             >
-              {item.purchaseQuery}
-            </span>
+              {displayQuery}
+            </label>
             {isOnline && !isOwned && buyHref && (
               <a
                 href={buyHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-neutral-900 hover:text-white transition-colors"
+                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-md border border-border bg-background px-2 py-1 text-[11px] font-medium text-primary hover:bg-accent"
               >
-                Tìm mua
+                {t("Tìm mua", "Shop")}
                 <ArrowUpRight className="size-3" />
               </a>
             )}
           </div>
 
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-neutral-500 tabular-nums">
-            <span>{item.quantityText}</span>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground tabular-nums">
+            <span>{formatShoppingQuantity(item.quantityText, locale)}</span>
             {item.status === "substitute" && item.replacedOriginalName && (
-              <span className="text-emerald-700 font-medium">
-                · thay {item.replacedOriginalName}
+              <span className="text-primary font-medium">
+                · {t("thay", "replaces")} {translateDomainText(item.replacedOriginalName, locale)}
               </span>
             )}
             {item.status === "caution" && (
-              <span className="text-amber-700 font-medium">
-                · chọn loại ít mặn / giảm lượng
+              <span className="text-caution font-medium">
+                · {t("xem lưu ý trong kết quả", "see note in results")}
               </span>
             )}
           </div>
@@ -237,66 +248,85 @@ export function ShoppingListPanel({
   };
 
   return (
-    <aside className="rounded-2xl border border-neutral-200/80 bg-white shadow-[0_2px_16px_rgba(0,0,0,0.04)] sticky top-20">
-      <div className="border-b border-neutral-100 p-5 space-y-3.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h3 className="text-base font-bold text-neutral-900">
-            Danh sách đi chợ sạch
-          </h3>
-          <span className="text-xs font-semibold tabular-nums text-neutral-500">
-            {toBuyCount} món
-          </span>
+    <aside id="shopping-result" tabIndex={-1} aria-label={t("Danh sách đi chợ", "Shopping list")} className="min-w-0 rounded-lg border border-border border-t-2 border-t-foreground bg-surface [overflow-wrap:anywhere] lg:sticky lg:top-20">
+      <div className="space-y-4 border-b border-border p-4 sm:p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <h3 className="font-display text-xl font-medium text-foreground">
+              {t("Danh sách đi chợ", "Shopping list")}
+            </h3>
+            <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+              {t("Đánh dấu nguyên liệu đã có sẵn.", "Check off items you already have.")}
+            </p>
+          </div>
+          <div className="shrink-0 text-right" aria-live="polite">
+            <span className="block text-2xl font-semibold leading-none tabular-nums text-primary">{toBuyCount}</span>
+            <span className="text-[11px] font-medium text-muted-foreground">{t("cần mua", "to buy")}</span>
+          </div>
         </div>
+        {activeItems.length > 0 && (
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {t(
+              `Đã có sẵn ${ownedItemIds.size}/${activeItems.length} nguyên liệu`,
+              `Already have ${ownedItemIds.size}/${activeItems.length} items`
+            )}
+          </p>
+        )}
 
         {/* Multi-dish Meal Tray switcher */}
         {mealTray.length > 0 && (
           <div className="space-y-2.5">
-            <div className="grid grid-cols-2 rounded-xl bg-neutral-100 p-1 text-xs">
+            <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-background p-1 text-xs">
               <button
                 type="button"
+                aria-pressed={scope === "single"}
                 onClick={() => setScope("single")}
                 className={cn(
-                  "rounded-lg py-1.5 font-medium transition-all cursor-pointer",
+                  "min-h-9 rounded-sm px-1.5 py-1.5 font-medium cursor-pointer",
                   scope === "single"
-                    ? "bg-white text-neutral-900 shadow-2xs"
-                    : "text-neutral-500 hover:text-neutral-900"
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                Món đang xem
+                {t("Món đang xem", "Current dish")}
               </button>
               <button
                 type="button"
+                aria-pressed={scope === "tray"}
                 onClick={() => setScope("tray")}
                 className={cn(
-                  "rounded-lg py-1.5 font-medium transition-all cursor-pointer",
+                  "min-h-9 rounded-sm px-1.5 py-1.5 font-medium cursor-pointer",
                   scope === "tray"
-                    ? "bg-white text-neutral-900 font-semibold shadow-2xs"
-                    : "text-neutral-500 hover:text-neutral-900"
+                    ? "bg-primary text-primary-foreground font-semibold"
+                    : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                Cả mâm cơm ({mealTray.length})
+                {t(`Cả mâm cơm (${mealTray.length})`, `Full tray (${mealTray.length})`)}
               </button>
             </div>
 
             {scope === "tray" && (
               <div className="space-y-2">
                 <div className="flex flex-wrap gap-1.5">
-                  {mealTray.map((entry) => (
-                    <span
-                      key={entry.trayItemId}
-                      className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
-                    >
-                      {entry.result.dishName}
-                      <button
-                        type="button"
-                        onClick={() => onRemoveFromTray(entry.trayItemId)}
-                        className="text-neutral-400 hover:text-red-600 cursor-pointer"
-                        aria-label={`Bỏ ${entry.result.dishName}`}
+                  {mealTray.map((entry) => {
+                    const trayDishLabel = getDishDisplayName(entry.result, locale);
+                    return (
+                      <span
+                        key={entry.trayItemId}
+                        className="inline-flex items-center gap-1 rounded-full bg-neutral-100 px-2.5 py-0.5 text-[11px] font-medium text-neutral-700"
                       >
-                        <X className="size-3" />
-                      </button>
-                    </span>
-                  ))}
+                        {trayDishLabel}
+                        <button
+                          type="button"
+                          onClick={() => onRemoveFromTray(entry.trayItemId)}
+                          className="text-neutral-400 hover:text-red-600 cursor-pointer"
+                          aria-label={t(`Bỏ ${entry.result.dishName}`, `Remove ${trayDishLabel}`)}
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </span>
+                    );
+                  })}
                 </div>
 
                 {trayEval.cumulativeWarnings.map((warn) => (
@@ -309,8 +339,8 @@ export function ShoppingListPanel({
                         : "bg-amber-50 text-amber-950"
                     )}
                   >
-                    <p className="font-semibold">{warn.title}</p>
-                    <p className="opacity-85 leading-relaxed">{warn.detail}</p>
+                    <p className="font-semibold">{translateDomainText(warn.title, locale)}</p>
+                    <p className="opacity-85 leading-relaxed">{translateDomainText(warn.detail, locale)}</p>
                   </div>
                 ))}
               </div>
@@ -318,36 +348,107 @@ export function ShoppingListPanel({
           </div>
         )}
 
-        {/* 100% live-verified channels */}
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap gap-1.5">
-            {STORE_PROVIDERS.map((store) => (
-              <button
-                key={store.id}
+        <div className="space-y-2">
+          <Dialog>
+            <DialogTrigger asChild>
+              <Button
                 type="button"
-                onClick={() => setSelectedStore(store.id)}
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-medium transition-colors cursor-pointer",
-                  selectedStore === store.id
-                    ? "bg-neutral-900 text-white"
-                    : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200/70"
-                )}
+                className="h-11 w-full"
+                disabled={toBuyCount === 0}
               >
-                {store.shortLabel}
-              </button>
-            ))}
-          </div>
-          <p className="text-[11px] text-neutral-400">
-            {activeStoreMeta.label} — {activeStoreMeta.description}
+                <Eye aria-hidden />
+                {t("Xem trước danh sách", "Preview list")}
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg motion-reduce:animate-none">
+              <DialogHeader>
+                <DialogTitle>{t("Danh sách sẽ chia sẻ", "List to share")}</DialogTitle>
+                <DialogDescription className="leading-relaxed">
+                  {t(
+                    "Chỉ gồm tên và số lượng nguyên liệu cần mua. Hãy kiểm tra trước khi gửi.",
+                    "Includes only product names and quantities to buy. Review before sharing."
+                  )}
+                </DialogDescription>
+              </DialogHeader>
+              <div
+                className="max-h-[45vh] overflow-y-auto rounded-md border border-border bg-background p-4 text-sm leading-7 whitespace-pre-wrap text-foreground select-text [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-primary"
+                tabIndex={0}
+              >
+                {shareText || t("Không còn nguyên liệu nào cần mua.", "No items left to buy.")}
+              </div>
+              <DialogFooter className="grid grid-cols-2 sm:flex sm:flex-wrap">
+                <DialogClose asChild>
+                  <Button type="button" variant="ghost" className="h-11">{t("Hủy", "Cancel")}</Button>
+                </DialogClose>
+                <Button type="button" variant="outline" className="h-11" onClick={handleDownloadPng} disabled={!shareText}>
+                  <Download aria-hidden />
+                  {t("Tải PNG", "Download PNG")}
+                </Button>
+                <Button type="button" className="h-11" onClick={handleCopy} disabled={!shareText}>
+                  <Copy aria-hidden />
+                  {t("Sao chép", "Copy")}
+                </Button>
+                {typeof navigator !== "undefined" && typeof navigator.share === "function" && (
+                  <Button type="button" variant="outline" className="h-11" onClick={handleShare} disabled={!shareText}>
+                    <Share2 aria-hidden />
+                    {t("Chia sẻ", "Share")}
+                  </Button>
+                )}
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+          {activeItems.length > 0 && toBuyCount === 0 && (
+            <p role="status" className="pt-2 text-center text-xs text-neutral-600">
+              {t("Không còn nguyên liệu nào cần mua.", "No items left to buy.")}
+            </p>
+          )}
+        </div>
+
+        <div className="space-y-2">
+          <details className="group rounded-md border border-border bg-background p-3">
+            <summary className="flex list-none items-center justify-between gap-2 text-xs font-semibold text-foreground [&::-webkit-details-marker]:hidden">
+              <span>{t("Nơi mua", "Store")} · {translateDomainText(activeStoreMeta.shortLabel, locale)}</span>
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {STORE_PROVIDERS.map((store) => (
+                <button
+                  key={store.id}
+                  type="button"
+                  aria-pressed={store.id === selectedStore}
+                  onClick={() => setSelectedStore(store.id)}
+                  className={cn(
+                    "min-h-8 rounded-md border px-2.5 py-1 text-xs font-medium cursor-pointer",
+                    selectedStore === store.id
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-surface text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {translateDomainText(store.shortLabel, locale)}
+                </button>
+              ))}
+            </div>
+          </details>
+          <p className="flex items-start gap-2 text-[11px] leading-relaxed text-muted-foreground">
+            <LockKeyhole className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <span>{activeStoreMeta.isOnline
+              ? t(
+                  `Khi chọn “Tìm mua”, bạn sẽ mở ${activeStoreMeta.label} và gửi tên nguyên liệu để tìm kiếm.`,
+                  `Selecting “Shop” opens ${activeStoreMeta.label} and sends only the ingredient name as the search query.`
+                )
+              : translateDomainText(activeStoreMeta.description, locale)}</span>
           </p>
         </div>
       </div>
 
       {/* Grocery items */}
-      <div className="p-5 space-y-4">
+      <div className="space-y-4 p-4 sm:p-5">
         {activeItems.length === 0 ? (
-          <p className="py-6 text-center text-xs text-neutral-400">
-            Chưa có nguyên liệu an toàn. Hãy bật gợi ý thay thế ở cột bên trái.
+          <p className="py-6 text-center text-xs text-[#52655b]">
+            {t(
+              "Chưa có nguyên liệu cần mua. Bạn có thể xem các gợi ý thay thế.",
+              "No items to buy yet. Check the substitution suggestions."
+            )}
           </p>
         ) : selectedStore === "market" ? (
           <div className="space-y-4 max-h-[380px] overflow-y-auto pr-1">
@@ -356,8 +457,8 @@ export function ShoppingListPanel({
               if (aisleItems.length === 0) return null;
               return (
                 <div key={aisle}>
-                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 pb-1">
-                    {MARKET_AISLE_LABELS[aisle]}
+                  <h4 className="text-[11px] font-bold uppercase tracking-wider text-[#52655b] pb-1">
+                    {translateDomainText(MARKET_AISLE_LABELS[aisle], locale)}
                   </h4>
                   <ul className="divide-y divide-neutral-100">
                     {aisleItems.map(renderItemRow)}
@@ -372,72 +473,37 @@ export function ShoppingListPanel({
           </ul>
         )}
 
-        {/* Zalo Share & PNG actions */}
-        <div className="flex gap-2 border-t border-neutral-100 pt-4">
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            className="flex-1 rounded-xl"
-            disabled={toBuyCount === 0}
-            onClick={handleShareZalo}
-          >
-            {sharedJustNow ? (
-              <>
-                <Check className="size-3.5" />
-                Đã copy cho Zalo
-              </>
-            ) : (
-              <>
-                <Share2 className="size-3.5" />
-                Gửi Zalo / Chia sẻ
-              </>
-            )}
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="rounded-xl"
-            disabled={toBuyCount === 0}
-            onClick={handleDownloadPng}
-            title="Lưu thẻ ảnh danh sách đi chợ (PNG)"
-          >
-            <Download className="size-3.5" />
-            PNG
-          </Button>
-        </div>
-
         {/* Auto-excluded blocked ingredients */}
         {activeExcluded.length > 0 && (
-          <div className="rounded-xl bg-red-50/60 p-3.5 space-y-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-red-700">
-              Đã tự động loại bỏ ({activeExcluded.length})
-            </p>
-            <ul className="space-y-1.5">
+          <details className="group rounded-md border border-blocked/25 bg-blocked-bg p-3">
+            <summary className="flex list-none items-center justify-between gap-2 text-xs font-semibold text-blocked [&::-webkit-details-marker]:hidden">
+              {t(`Đã tự động loại bỏ (${activeExcluded.length})`, `Automatically removed (${activeExcluded.length})`)}
+              <ChevronDown className="size-4 shrink-0 group-open:rotate-180" aria-hidden="true" />
+            </summary>
+            <ul className="mt-3 space-y-2">
               {activeExcluded.map((b, idx) => {
                 const subActive =
                   scope === "single" && acceptedSubstitutes.has(b.ingredientId);
                 return (
                   <li
                     key={`${b.ingredientId}-${idx}`}
-                    className="flex items-center justify-between gap-2 text-xs text-red-900"
+                    className="flex items-center justify-between gap-2 text-xs text-foreground"
                   >
-                    <span className="line-through truncate">{b.name}</span>
+                    <span className="min-w-0 line-through">{translateDomainText(b.name, locale)}</span>
                     {scope === "single" && b.hasSubstituteOption && (
                       <button
                         type="button"
                         onClick={() => onToggleSubstitute(b.ingredientId)}
-                        className="shrink-0 font-semibold text-neutral-900 hover:underline cursor-pointer"
+                        className="min-h-8 shrink-0 font-semibold text-primary hover:underline cursor-pointer"
                       >
-                        {subActive ? "Đã thay" : "+ Thay thế"}
+                        {subActive ? t("Đã thay", "Swapped") : t("+ Thay thế", "+ Substitute")}
                       </button>
                     )}
                   </li>
                 );
               })}
             </ul>
-          </div>
+          </details>
         )}
       </div>
     </aside>

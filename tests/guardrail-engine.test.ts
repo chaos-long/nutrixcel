@@ -5,7 +5,7 @@ import {
   matchesBoundaryKeyword,
   runMedicalGuardrail,
 } from "@/lib/medical/guardrail-engine";
-import type { RawIngredient } from "@/lib/medical/types";
+import type { RawDishDecomposition, RawIngredient } from "@/lib/medical/types";
 
 describe("Medical Guardrail Engine", () => {
   it("blocks starfruit (khế) as critical neurotoxin and cautions tomato for CKD on Canh chua cá lóc", () => {
@@ -274,5 +274,106 @@ describe("Medical Guardrail Engine", () => {
     expect(result.familySplitGuide).not.toBeNull();
     expect(result.familySplitGuide?.canSplit).toBe(true);
     expect(result.familySplitGuide?.holdBackIngredients.length).toBeGreaterThan(0);
+  });
+
+  it("attributes multi-person allergies accurately without false matches for '/', punctuation, substrings, or diacritics", () => {
+    const dish: RawDishDecomposition = {
+      dishName: "Món thử dị ứng gia đình",
+      servings: 2,
+      prepTimeMinutes: 10,
+      cookTimeMinutes: 15,
+      summary: "Món minh họa kiểm tra phân bổ dị ứng.",
+      ingredients: [
+        {
+          id: "ing-milk",
+          name: "Sữa tươi",
+          amount: 100,
+          unit: "ml",
+          displayQuantity: "100 ml",
+          category: "dairy",
+          role: "Thành phần thử",
+          purchaseQuery: "sữa tươi",
+          riskTags: [],
+        },
+        {
+          id: "ing-peanut",
+          name: "Đậu phộng rang",
+          amount: 20,
+          unit: "g",
+          displayQuantity: "20 g",
+          category: "other",
+          role: "Thành phần thử",
+          purchaseQuery: "đậu phộng rang",
+          riskTags: [],
+        },
+        {
+          id: "ing-fish",
+          name: "Cá lóc",
+          amount: 150,
+          unit: "g",
+          displayQuantity: "150 g",
+          category: "protein",
+          role: "Thành phần thử",
+          purchaseQuery: "cá lóc",
+          riskTags: [],
+        },
+      ],
+      steps: [],
+    };
+
+    const result = runMedicalGuardrail({
+      decomposition: dish,
+      activeConditions: [],
+      activeMedications: [],
+      activeAllergies: [],
+      activeMembers: [
+        {
+          id: "m1",
+          name: "Thành viên A",
+          conditions: [],
+          medications: [],
+          allergies: ["sữa/bơ", "đậu phộng", "cá"],
+        },
+        {
+          id: "m2",
+          name: "Thành viên B",
+          conditions: [],
+          medications: [],
+          allergies: ["/", "...", "đậu", "di", "cà"],
+        },
+      ],
+      sourceMode: "demo_offline",
+      providerLabel: "Test",
+    });
+
+    const milkFlags = result.ingredients.find((i) => i.id === "ing-milk")?.flags ?? [];
+    expect(milkFlags).toHaveLength(1);
+    expect(milkFlags[0].conditionName).toBe("Dị ứng: sữa/bơ");
+    expect(milkFlags[0].affectedMembers).toEqual(["Thành viên A"]);
+
+    const peanutFlag = result.ingredients
+      .find((i) => i.id === "ing-peanut")
+      ?.flags.find((f) => f.conditionName === "Dị ứng: đậu phộng");
+    expect(peanutFlag?.affectedMembers).toEqual(["Thành viên A"]);
+
+    const fishFlag = result.ingredients
+      .find((i) => i.id === "ing-fish")
+      ?.flags.find((f) => f.conditionName === "Dị ứng: cá");
+    expect(fishFlag?.affectedMembers).toEqual(["Thành viên A"]);
+  });
+
+  it("reports missing criteria when only '/' or punctuation is present in allergies", () => {
+    const { decomposition } = findDemoDishDecomposition("Canh chua cá lóc", 2)!;
+    const result = runMedicalGuardrail({
+      decomposition,
+      activeConditions: [],
+      activeMedications: [],
+      activeAllergies: ["/", "..."],
+      sourceMode: "demo_offline",
+      providerLabel: "Test",
+    });
+
+    expect(result.verdict).toBe("safe");
+    expect(result.verdictHeadline).toBe("Chưa chọn tiêu chí đối chiếu");
   });
 });

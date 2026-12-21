@@ -1,66 +1,150 @@
-@import "tailwindcss";
+@import "tailwindcss" source("../");
 @import "tw-animate-css";
+
+:root {
+  --background: #f7f6f2;
+  --foreground: #1b2230;
+  --surface: #fff;
+  --muted: #efefec;
+  --muted-foreground: #505965;
+  --primary: #2444b8;
+  --primary-hover: #193592;
+  --accent: #e9eefc;
+  --blocked: #a22c32;
+  --blocked-bg: #fdf0ef;
+  --caution: #795214;
+  --caution-bg: #fff4e0;
+  --neutral: #4b5d69;
+  --border: #cecfca;
+  --input: #81868e;
+  --font-display: "Newsreader Variable", Georgia, serif;
+}
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
+  --color-surface: var(--surface);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
-  --color-primary-foreground: var(--primary-foreground);
-  --color-secondary: var(--secondary);
-  --color-secondary-foreground: var(--secondary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-foreground: var(--surface);
+  --color-secondary: var(--muted);
+  --color-secondary-foreground: var(--foreground);
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--primary-hover);
+  --color-blocked: var(--blocked);
+  --color-blocked-bg: var(--blocked-bg);
+  --color-caution: var(--caution);
+  --color-caution-bg: var(--caution-bg);
+  --color-neutral: var(--neutral);
+  --color-destructive: var(--blocked);
+  --color-destructive-foreground: var(--surface);
   --color-border: var(--border);
   --color-input: var(--input);
-  --color-ring: var(--ring);
-  --font-sans: var(--font-be-vietnam-pro), ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --color-ring: var(--primary);
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
+  --radius-sm: 3px;
+  --radius-md: 5px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
+  --radius-2xl: 12px;
 }
 
-:root {
-  --radius: 0.75rem;
-  --background: #ffffff;
-  --foreground: #111827;
-  --card: #ffffff;
-  --card-foreground: #111827;
-  --popover: #ffffff;
-  --popover-foreground: #111827;
-  --primary: #111827;
-  --primary-foreground: #ffffff;
-  --secondary: #f3f4f6;
-  --secondary-foreground: #111827;
-  --muted: #f7f7f8;
-  --muted-foreground: #6b7280;
-  --accent: #f3f4f6;
-  --accent-foreground: #111827;
-  --destructive: #dc2626;
-  --destructive-foreground: #ffffff;
-  --border: #e5e7eb;
-  --input: #d1d5db;
-  --ring: #111827;
-}
+@utility font-display { font-family: var(--font-display); }
 
 @layer base {
-  * {
-    @apply border-border;
-  }
+  * { border-color: var(--border); }
+  html { scroll-padding-block-start: 1rem; }
   body {
-    @apply bg-background text-foreground antialiased selection:bg-neutral-900 selection:text-white;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-variant-numeric: tabular-nums;
   }
-  h1,
-  h2,
-  h3 {
-    letter-spacing: -0.025em;
+  ::selection { background: var(--primary); color: var(--surface); }
+  :where(button:enabled, summary) { cursor: pointer; }
+  :where(h1, h2, h3, h4, p, a, button, li, dd, label) { overflow-wrap: anywhere; }
+  :where(h1, h2) { text-wrap: balance; }
+  :where(input:not([type="checkbox"]), textarea, select) {
+    border-color: var(--input);
+    background: var(--surface);
+    border-radius: 5px;
   }
+  ::placeholder { color: var(--muted-foreground); }
+  :where(a, button, input, [tabindex], select, textarea, summary):focus-visible {
+    outline: 3px solid var(--primary);
+    outline-offset: 3px;
+  }
+  :where(input, textarea):focus-visible { outline-offset: 0; }
+}
+
+@layer components {
+  .nx-wrap {
+    width: min(100% - clamp(2rem, 10vw, 6.5rem), 74.5rem);
+    margin-inline: auto;
+  }
+  .nx-page { padding-block: clamp(1.5rem, 4vw, 3.75rem) 2rem; }
+  .nx-title, .nx-heading {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.032em;
+  }
+  .nx-title { font-size: clamp(2.375rem, 4vw, 3.375rem); }
+  .nx-heading { font-size: clamp(1.625rem, 2.5vw, 2.125rem); letter-spacing: -0.023em; }
+  .nx-section { border-top: 2px solid var(--foreground); padding-top: 1rem; }
+  .nx-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 2.25rem;
+    font-size: 0.875rem;
+    font-weight: 500;
+    color: var(--primary);
+    text-decoration: underline;
+    text-underline-offset: 0.24em;
+    text-decoration-color: color-mix(in srgb, var(--primary) 40%, transparent);
+    text-align: left;
+  }
+  .nx-link:hover { color: var(--primary-hover); text-decoration-color: currentColor; }
+  .nx-link:disabled { color: var(--muted-foreground); text-decoration: none; }
+  .nx-brand {
+    font-family: var(--font-display);
+    font-size: clamp(1.625rem, 3vw, 2.1875rem);
+    line-height: 1;
+    font-weight: 600;
+    letter-spacing: -0.055em;
+    padding-top: 0.2em;
+  }
+  .nx-nav-item {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    font-size: 0.9375rem;
+    text-underline-offset: 0.4em;
+  }
+  .nx-nav-item:hover { text-decoration: underline; color: var(--primary); }
+  .nx-nav-item[aria-current="page"] {
+    color: var(--primary);
+    font-weight: 600;
+    text-decoration: underline 2px;
+  }
+}
+
+@media (max-width: 640px) {
+  input:not([type="checkbox"]), textarea, select { font-size: max(1rem, 16px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media print {
+  body { background: white; }
+  [data-sonner-toaster], [href="#main"] { display: none !important; }
 }

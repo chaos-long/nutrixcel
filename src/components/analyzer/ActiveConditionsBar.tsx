@@ -5,7 +5,6 @@ import {
   Check,
   Pill,
   Plus,
-  ShieldCheck,
   SlidersHorizontal,
   Trash2,
   Users,
@@ -27,6 +26,8 @@ import {
   FAMILY_MEMBER_PRESETS,
   useHealthProfile,
 } from "@/hooks/use-health-profile";
+import { useLocale } from "@/lib/i18n/locale";
+import { translateDomainText } from "@/lib/i18n/text";
 import {
   COMMON_ALLERGIES,
   CONDITIONS_LIST,
@@ -44,6 +45,7 @@ import { cn } from "@/lib/utils";
  * while keeping the homepage ultra-clean via progressive disclosure.
  */
 export function ActiveConditionsBar() {
+  const { locale, t } = useLocale();
   const {
     profile,
     activeMembers,
@@ -80,7 +82,9 @@ export function ActiveConditionsBar() {
       allergies: [],
     });
     setNewMemberName("");
-    toast.success(`Đã thêm thành viên "${clean}".`);
+    toast.success(
+      t(`Đã thêm thành viên "${clean}".`, `Added member "${clean}".`)
+    );
   };
 
   const hasAny =
@@ -89,37 +93,31 @@ export function ActiveConditionsBar() {
     profile.allergies.length > 0;
 
   return (
-    <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-2">
-      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-        {activeMembers.length > 1 ? (
-          <>
-            <Users className="size-3.5 text-emerald-600" />
-            Nấu chung ({activeMembers.map((m) => m.name).join(" + ")}):
-          </>
-        ) : (
-          <>
-            <ShieldCheck className="size-3.5 text-emerald-600" />
-            {profile.members.length > 1
-              ? `${activeMembers[0]?.name ?? "Hồ sơ"}:`
-              : "Đang bảo vệ:"}
-          </>
-        )}
-      </span>
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      {profile.members.length > 1 && (
+        <span className="inline-flex max-w-full items-center gap-1 text-xs font-medium text-foreground [overflow-wrap:anywhere]">
+          <Users className="size-3.5 shrink-0 text-muted-foreground" />
+          {activeMembers.map((m) => m.name).join(" + ")}
+        </span>
+      )}
 
-      {hasAny ? (
+      {hasAny && (
         <>
           {profile.conditions.map((cid) => (
             <span
               key={cid}
-              className="inline-flex items-center gap-1 rounded-full bg-neutral-900 px-3 py-1 text-xs font-medium text-white"
+              className="inline-flex items-center gap-0.5 rounded-sm border border-foreground/20 bg-foreground px-2 py-0.5 text-xs font-medium text-surface"
             >
-              {CONDITIONS_MAP[cid].shortName}
-              {activeMembers.length === 1 && (
+              {translateDomainText(CONDITIONS_MAP[cid].shortName, locale)}
+              {activeMembers.length === 1 && activeMembers[0].id === editingMember.id && (
                 <button
                   type="button"
                   onClick={() => toggleCondition(cid)}
-                  className="ml-0.5 rounded-full p-0.5 text-neutral-400 hover:text-white cursor-pointer"
-                  aria-label={`Tắt ${CONDITIONS_MAP[cid].name}`}
+                  className="-mr-1 grid size-7 shrink-0 place-items-center rounded-sm text-surface/80 hover:text-surface cursor-pointer"
+                  aria-label={t(
+                    `Tắt ${CONDITIONS_MAP[cid].name}`,
+                    `Remove ${translateDomainText(CONDITIONS_MAP[cid].name, "en")}`
+                  )}
                 >
                   <X className="size-3" />
                 </button>
@@ -130,16 +128,19 @@ export function ActiveConditionsBar() {
           {profile.medications.map((mid) => (
             <span
               key={mid}
-              className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700 ring-1 ring-inset ring-indigo-200/80"
+              className="inline-flex items-center gap-0.5 rounded-sm border border-primary/25 bg-accent px-2 py-0.5 text-xs font-medium text-primary-hover"
             >
               <Pill className="size-3" />
-              {MEDICATIONS_MAP[mid].shortName}
-              {activeMembers.length === 1 && (
+              {translateDomainText(MEDICATIONS_MAP[mid].shortName, locale)}
+              {activeMembers.length === 1 && activeMembers[0].id === editingMember.id && (
                 <button
                   type="button"
                   onClick={() => toggleMedication(mid)}
-                  className="ml-0.5 rounded-full p-0.5 text-indigo-400 hover:text-indigo-800 cursor-pointer"
-                  aria-label={`Tắt thuốc ${MEDICATIONS_MAP[mid].name}`}
+                  className="-mr-1 grid size-7 shrink-0 place-items-center rounded-sm text-primary-hover hover:text-foreground cursor-pointer"
+                  aria-label={t(
+                    `Tắt thuốc ${MEDICATIONS_MAP[mid].name}`,
+                    `Remove medication ${translateDomainText(MEDICATIONS_MAP[mid].name, "en")}`
+                  )}
                 >
                   <X className="size-3" />
                 </button>
@@ -150,15 +151,15 @@ export function ActiveConditionsBar() {
           {profile.allergies.map((allergy) => (
             <span
               key={allergy}
-              className="inline-flex items-center gap-1 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200/80"
+              className="inline-flex items-center gap-0.5 rounded-sm border border-blocked/25 bg-blocked-bg px-2 py-0.5 text-xs font-medium text-blocked max-w-full [overflow-wrap:anywhere]"
             >
-              Dị ứng: {allergy}
-              {activeMembers.length === 1 && (
+              {t("Dị ứng", "Allergy")}: {allergy}
+              {activeMembers.length === 1 && activeMembers[0].id === editingMember.id && (
                 <button
                   type="button"
                   onClick={() => removeAllergy(allergy)}
-                  className="ml-0.5 rounded-full p-0.5 text-red-400 hover:text-red-800 cursor-pointer"
-                  aria-label={`Xóa dị ứng ${allergy}`}
+                  className="-mr-1 grid size-7 shrink-0 place-items-center rounded-sm text-blocked hover:text-foreground cursor-pointer"
+                  aria-label={t(`Xóa dị ứng ${allergy}`, `Remove allergy ${allergy}`)}
                 >
                   <X className="size-3" />
                 </button>
@@ -166,31 +167,29 @@ export function ActiveConditionsBar() {
             </span>
           ))}
         </>
-      ) : (
-        <span className="text-xs text-neutral-400">
-          Chưa chọn bệnh nền hay thuốc
-        </span>
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogTrigger asChild>
           <button
             type="button"
-            className="inline-flex items-center gap-1.5 rounded-full border border-neutral-200 bg-white px-3 py-1 text-xs font-semibold text-neutral-700 shadow-2xs hover:border-neutral-300 hover:bg-neutral-50 transition-colors cursor-pointer"
+            className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-input bg-surface px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted transition-colors cursor-pointer"
           >
             <SlidersHorizontal className="size-3" />
-            Gia đình &amp; Bệnh nền
+            {hasAny ? t("Chỉnh hồ sơ", "Edit profile") : t("Chọn hồ sơ", "Select profile")}
           </button>
         </DialogTrigger>
 
         <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle className="text-xl font-bold text-neutral-900">
-              Hồ sơ Gia đình, Bệnh nền &amp; Thuốc kê đơn
+              {t("Hồ sơ gia đình", "Household profile")}
             </DialogTitle>
             <DialogDescription>
-              Bạn có thể bật lọc cho 1 người hoặc gộp nhiều thành viên cùng ăn 1
-              mâm cơm — hệ thống sẽ ghi rõ từng nguyên liệu kỵ ai.
+              {t(
+                "Chọn người cùng ăn để đối chiếu nguyên liệu. Bấm vào tên để sửa tiêu chí của từng người.",
+                "Select diners sharing this meal to check ingredients. Click a name to edit their profile criteria."
+              )}
             </DialogDescription>
           </DialogHeader>
 
@@ -198,7 +197,7 @@ export function ActiveConditionsBar() {
           <div className="rounded-xl bg-neutral-50 p-3.5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-neutral-700">
-                Thành viên trong nhà (Tích chọn người cùng ăn bữa này)
+                {t("Người cùng ăn", "Diners")}
               </span>
             </div>
 
@@ -218,23 +217,31 @@ export function ActiveConditionsBar() {
                   >
                     <button
                       type="button"
+                      aria-pressed={isActive}
+                      aria-label={t(`Cùng ăn với ${member.name}`, `Include ${member.name}`)}
                       onClick={() => toggleActiveMember(member.id)}
                       className={cn(
                         "inline-flex items-center gap-1.5 rounded-l-full px-2.5 py-1.5 font-semibold cursor-pointer",
-                        isActive ? "text-emerald-700" : "text-neutral-400"
+                        isActive ? "text-primary" : "text-muted-foreground"
                       )}
                       title={
                         isActive
-                          ? "Đang bật lọc cho thành viên này (bấm để bỏ chọn)"
-                          : "Bấm để bật lọc chung bữa cho thành viên này"
+                          ? t(
+                              "Đang bật lọc cho thành viên này (bấm để bỏ chọn)",
+                              "Screening active for this member (click to deselect)"
+                            )
+                          : t(
+                              "Bấm để bật lọc chung bữa cho thành viên này",
+                              "Click to include this member in the meal check"
+                            )
                       }
                     >
                       <span
                         className={cn(
                           "flex size-4 items-center justify-center rounded-full border",
                           isActive
-                            ? "border-emerald-600 bg-emerald-600 text-white"
-                            : "border-neutral-300"
+                            ? "border-primary bg-primary text-white"
+                            : "border-input"
                         )}
                       >
                         {isActive && <Check className="size-2.5 stroke-[3]" />}
@@ -243,21 +250,33 @@ export function ActiveConditionsBar() {
 
                     <button
                       type="button"
-                      onClick={() => setEditingMemberId(member.id)}
+                      aria-pressed={isEditing}
+                      onClick={() => { setEditingMemberId(member.id); setAllergyInput(""); }}
                       className="pr-2.5 py-1.5 font-medium text-neutral-800 hover:text-neutral-950 cursor-pointer"
                     >
                       {member.name}
                       <span className="ml-1 text-[10px] text-neutral-400">
-                        ({member.conditions.length}b/{member.medications.length}t)
+                        ({member.conditions.length}{t("b", "c")}/{member.medications.length}{t("t", "m")})
                       </span>
                     </button>
 
-                    {profile.members.length > 1 && (
+                    {profile.members.length > 1 && member.id !== "self" && (
                       <button
                         type="button"
-                        onClick={() => removeFamilyMember(member.id)}
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              t(
+                                `Xóa ${member.name} và mọi bữa ăn đã ghi của người này?`,
+                                `Remove ${member.name} and all their logged meals?`
+                              )
+                            )
+                          ) {
+                            removeFamilyMember(member.id);
+                          }
+                        }}
                         className="pr-2 text-neutral-400 hover:text-red-600 cursor-pointer"
-                        aria-label={`Xóa ${member.name}`}
+                        aria-label={t(`Xóa ${member.name}`, `Remove ${member.name}`)}
                       >
                         <Trash2 className="size-3" />
                       </button>
@@ -270,7 +289,7 @@ export function ActiveConditionsBar() {
             {/* Quick presets + custom add */}
             <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-neutral-200/70">
               <span className="text-[11px] text-neutral-400 mr-1">
-                Thêm nhanh:
+                {t("Thêm nhanh:", "Quick add:")}
               </span>
               {FAMILY_MEMBER_PRESETS.map((preset) => {
                 const exists = profile.members.some(
@@ -284,7 +303,10 @@ export function ActiveConditionsBar() {
                     onClick={() => {
                       addFamilyMember(preset);
                       toast.success(
-                        `Đã thêm "${preset.name}" vào hồ sơ gia đình.`
+                        t(
+                          `Đã thêm "${preset.name}" vào hồ sơ gia đình.`,
+                          `Added "${preset.name}" to household profile.`
+                        )
                       );
                     }}
                     className="rounded-full border border-neutral-200 bg-white px-2.5 py-0.5 text-[11px] font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
@@ -299,9 +321,11 @@ export function ActiveConditionsBar() {
                 className="flex items-center gap-1.5 ml-auto"
               >
                 <Input
+                  aria-label={t("Tên thành viên", "Member name")}
+                  maxLength={60}
                   value={newMemberName}
                   onChange={(e) => setNewMemberName(e.target.value)}
-                  placeholder="Tên người mới..."
+                  placeholder={t("Tên người mới...", "New member name...")}
                   className="h-7 w-32 rounded-full text-xs px-2.5"
                 />
                 <Button
@@ -312,27 +336,27 @@ export function ActiveConditionsBar() {
                   className="h-7 rounded-full px-2.5 text-[11px]"
                 >
                   <Plus className="size-3" />
-                  Thêm
+                  {t("Thêm", "Add")}
                 </Button>
               </form>
             </div>
           </div>
 
           <p className="text-xs text-neutral-500">
-            Đang chỉnh chi tiết cho:{" "}
+            {t("Đang chỉnh chi tiết cho:", "Editing details for:")}{" "}
             <strong className="text-neutral-900">{editingMember.name}</strong>
           </p>
 
           <Tabs defaultValue="conditions" className="w-full">
             <TabsList className="w-full justify-start">
               <TabsTrigger value="conditions">
-                Bệnh nền ({editingMember.conditions.length})
+                {t("Bệnh nền", "Conditions")} ({editingMember.conditions.length})
               </TabsTrigger>
               <TabsTrigger value="medications">
-                Thuốc kê đơn ({editingMember.medications.length})
+                {t("Thuốc kê đơn", "Medications")} ({editingMember.medications.length})
               </TabsTrigger>
               <TabsTrigger value="allergies">
-                Dị ứng ({editingMember.allergies.length})
+                {t("Dị ứng", "Allergies")} ({editingMember.allergies.length})
               </TabsTrigger>
             </TabsList>
 
@@ -344,6 +368,7 @@ export function ActiveConditionsBar() {
                     <button
                       key={cond.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleCondition(cond.id)}
                       className={cn(
                         "flex items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
@@ -353,14 +378,16 @@ export function ActiveConditionsBar() {
                       )}
                     >
                       <div className="space-y-1">
-                        <div className="text-sm font-semibold">{cond.name}</div>
+                        <div className="text-sm font-semibold">
+                          {translateDomainText(cond.name, locale)}
+                        </div>
                         <p
                           className={cn(
                             "text-xs leading-relaxed",
                             active ? "text-neutral-300" : "text-neutral-500"
                           )}
                         >
-                          {cond.summary}
+                          {translateDomainText(cond.summary, locale)}
                         </p>
                       </div>
                       <div
@@ -387,6 +414,7 @@ export function ActiveConditionsBar() {
                     <button
                       key={med.id}
                       type="button"
+                      aria-pressed={active}
                       onClick={() => toggleMedication(med.id)}
                       className={cn(
                         "flex items-start justify-between gap-3 rounded-xl border p-3.5 text-left transition-all cursor-pointer",
@@ -396,12 +424,14 @@ export function ActiveConditionsBar() {
                       )}
                     >
                       <div className="space-y-1">
-                        <div className="text-sm font-semibold">{med.name}</div>
+                        <div className="text-sm font-semibold">
+                          {translateDomainText(med.name, locale)}
+                        </div>
                         <div className="text-[11px] font-medium text-neutral-500">
-                          {med.examples}
+                          {translateDomainText(med.examples, locale)}
                         </div>
                         <p className="text-xs text-neutral-600 leading-relaxed">
-                          {med.summary}
+                          {translateDomainText(med.summary, locale)}
                         </p>
                       </div>
                       <div
@@ -423,13 +453,18 @@ export function ActiveConditionsBar() {
             <TabsContent value="allergies" className="space-y-4">
               <form onSubmit={handleAddAllergy} className="flex gap-2">
                 <Input
+                  aria-label={t("Dị ứng thực phẩm", "Food allergy")}
+                  maxLength={120}
                   value={allergyInput}
                   onChange={(e) => setAllergyInput(e.target.value)}
-                  placeholder="Nhập nguyên liệu gây dị ứng (VD: đậu phộng, tôm, sữa bò...)"
+                  placeholder={t(
+                    "Nhập nguyên liệu gây dị ứng (VD: đậu phộng, tôm, sữa bò...)",
+                    "Enter an allergen (e.g. peanuts, shrimp, cow's milk...)"
+                  )}
                 />
                 <Button type="submit" disabled={!allergyInput.trim()}>
                   <Plus className="size-4" />
-                  Thêm
+                  {t("Thêm", "Add")}
                 </Button>
               </form>
 
@@ -442,6 +477,7 @@ export function ActiveConditionsBar() {
                     <button
                       key={item}
                       type="button"
+                      aria-pressed={added}
                       onClick={() =>
                         added ? removeAllergy(item) : addAllergy(item)
                       }
@@ -461,7 +497,7 @@ export function ActiveConditionsBar() {
           </Tabs>
 
           <div className="flex justify-end pt-2">
-            <Button onClick={() => setOpen(false)}>Xong</Button>
+            <Button onClick={() => setOpen(false)}>{t("Xong", "Done")}</Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -1,0 +1,527 @@
+[
+  {
+    "text": "Bánh quy bơ: bột mì, đường, bơ sữa bò, muối.",
+    "allergy": "sữa",
+    "expected": "alert"
+  },
+  {
+    "text": "Thành phần kem que: nước, đường, sữa bột nguyên kem, cacao.",
+    "allergy": "sữa",
+    "expected": "alert"
+  },
+  {
+    "text": "SUA TUOI, duong mia, ca cao",
+    "allergy": "sữa",
+    "expected": "alert"
+  },
+  {
+    "text": "Mứt dừa non (cùi dừa, đường, sữa đặc có đường).",
+    "allergy": "sữa",
+    "expected": "alert"
+  },
+  {
+    "text": "Không trứng. Thành phần: khoai tây, phô mai từ sữa bò, dầu thực vật.",
+    "allergy": "sữa",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh bông lan cuộn: bột mì, TRỨNG GÀ, đường, dầu ăn.",
+    "allergy": "trứng",
+    "expected": "alert"
+  },
+  {
+    "text": "Thịt viên: thịt heo, lòng trắng trứng, muối, tiêu.",
+    "allergy": "trứng",
+    "expected": "alert"
+  },
+  {
+    "text": "trung vit; nuoc; muoi",
+    "allergy": "trứng",
+    "expected": "alert"
+  },
+  {
+    "text": "Bún chả giò: bún gạo, thịt, miến, lòng đỏ trứng gà.",
+    "allergy": "trứng",
+    "expected": "alert"
+  },
+  {
+    "text": "Mì sợi vàng (bột mì 70%, trứng 15%, nước, muối). Không sữa.",
+    "allergy": "trứng",
+    "expected": "alert"
+  },
+  {
+    "text": "Kẹo cu đơ: lạc rang, mật mía, gừng tươi.",
+    "allergy": "đậu phộng",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh tráng cuộn: bánh tráng, muối tôm, dau phong rang.",
+    "allergy": "đậu phộng",
+    "expected": "alert"
+  },
+  {
+    "text": "Sốt sa tế: dầu đậu phộng, ớt, sả, muối.",
+    "allergy": "đậu phộng",
+    "expected": "alert"
+  },
+  {
+    "text": "Ngũ cốc giòn - gạo lứt, bột cacao, đậu phộng nghiền.",
+    "allergy": "đậu phộng",
+    "expected": "alert"
+  },
+  {
+    "text": "Xôi: gạo nếp, đường, dừa nạo; topping gồm lạc giã và muối.",
+    "allergy": "đậu phộng",
+    "expected": "alert"
+  },
+  {
+    "text": "Sữa đậu nành: nước, đậu nành xay, đường mía.",
+    "allergy": "đậu nành",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh tráng nướng: gạo, xì dầu (đậu tương, nước, muối), hành.",
+    "allergy": "đậu nành",
+    "expected": "alert"
+  },
+  {
+    "text": "dau nanh luoc, muoi, ot",
+    "allergy": "đậu nành",
+    "expected": "alert"
+  },
+  {
+    "text": "Không hạt điều; thành phần chả chay: đậu phụ (đậu nành, nước), nấm.",
+    "allergy": "đậu nành",
+    "expected": "alert"
+  },
+  {
+    "text": "Hỗn hợp bột: bột gạo, bột đậu tương, đường, lá dứa.",
+    "allergy": "đậu nành",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh mì mè: bột lúa mì, nước, men, mè trắng, muối.",
+    "allergy": "lúa mì",
+    "expected": "alert"
+  },
+  {
+    "text": "Nui ống: 100% bột mì cứng (lúa mì durum).",
+    "allergy": "lúa mì",
+    "expected": "alert"
+  },
+  {
+    "text": "bot mi, duong, dau dua, muoi",
+    "allergy": "lúa mì",
+    "expected": "alert"
+  },
+  {
+    "text": "Chả giò: vỏ (bột lúa mì, nước), nhân (cà rốt, nấm mèo).",
+    "allergy": "lúa mì",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh quy không trứng. Nguyên liệu gồm bột mì và bơ thực vật.",
+    "allergy": "lúa mì",
+    "expected": "alert"
+  },
+  {
+    "text": "Ruốc tép: tôm nhỏ, muối, đường, dầu ăn.",
+    "allergy": "tôm",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh phồng: tinh bột sắn, tôm khô xay, đường, muối.",
+    "allergy": "tôm",
+    "expected": "alert"
+  },
+  {
+    "text": "Muối chấm thành phần: muối hạt / tom say / ớt.",
+    "allergy": "tôm",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh canh: sợi gạo, thịt heo, tôm sú, hành ngò.",
+    "allergy": "tôm",
+    "expected": "alert"
+  },
+  {
+    "text": "Sốt hải sản: không cua; tôm đất, tỏi, ớt, dầu Sả.",
+    "allergy": "tôm",
+    "expected": "alert"
+  },
+  {
+    "text": "Riêu đóng hộp: nước, cua đồng xay, cà chua, muối.",
+    "allergy": "cua",
+    "expected": "alert"
+  },
+  {
+    "text": "Miến xào: miến dong, thịt cua biển, dầu ăn, hành.",
+    "allergy": "cua",
+    "expected": "alert"
+  },
+  {
+    "text": "CA RI CUA: cua, khoai lang, bột cà ri, nước cốt dừa.",
+    "allergy": "cua",
+    "expected": "alert"
+  },
+  {
+    "text": "Chả hấp (thịt nạc, thịt cua, mộc nhĩ, tiêu, trứng).",
+    "allergy": "cua",
+    "expected": "alert"
+  },
+  {
+    "text": "Súp bắp: bắp ngọt, thịt cua gỡ, nước dùng rau củ, bột bắp.",
+    "allergy": "cua",
+    "expected": "alert"
+  },
+  {
+    "text": "Chà bông cá hồi: cá hồi, đường, muối.",
+    "allergy": "cá",
+    "expected": "alert"
+  },
+  {
+    "text": "Bún chấm: bún gạo, nước mắm cá cơm, tỏi, đường.",
+    "allergy": "cá",
+    "expected": "alert"
+  },
+  {
+    "text": "ca loc, hanh la, muoi, tieu",
+    "allergy": "cá",
+    "expected": "alert"
+  },
+  {
+    "text": "Cơm nắm gồm gạo dẻo, rong biển, nhân cá ngừ kho.",
+    "allergy": "cá",
+    "expected": "alert"
+  },
+  {
+    "text": "Không tôm. Viên hấp gồm thịt cá thác lác, thì là và bột năng.",
+    "allergy": "cá",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh đa nướng: gạo, mè đen, nước, muối.",
+    "allergy": "mè",
+    "expected": "alert"
+  },
+  {
+    "text": "Muối vừng: vừng rang 80%, muối biển 20%.",
+    "allergy": "mè",
+    "expected": "alert"
+  },
+  {
+    "text": "Sốt trộn rau: dầu vừng, giấm gạo, đường, muối.",
+    "allergy": "mè",
+    "expected": "alert"
+  },
+  {
+    "text": "gao nep, duong, me trang, dau an",
+    "allergy": "mè",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh ít: vỏ nếp, nhân đậu xanh và hạt mè rang.",
+    "allergy": "mè",
+    "expected": "alert"
+  },
+  {
+    "text": "Hạt hỗn hợp: hạnh nhân, hạt điều rang, nho khô.",
+    "allergy": "hạt điều",
+    "expected": "alert"
+  },
+  {
+    "text": "Bánh thanh: yến mạch, mật ong, bơ hạt điều, dừa.",
+    "allergy": "hạt điều",
+    "expected": "alert"
+  },
+  {
+    "text": "muoi, hat dieu be, duong",
+    "allergy": "hạt điều",
+    "expected": "alert"
+  },
+  {
+    "text": "Pate nấm: nấm mỡ, hành tây, hạt điều xay, dầu ô liu.",
+    "allergy": "hạt điều",
+    "expected": "alert"
+  },
+  {
+    "text": "Không đậu phộng. Nhân kẹo (hạt điều 50%, đường, gừng).",
+    "allergy": "hạt điều",
+    "expected": "alert"
+  },
+  {
+    "text": "Nước dừa nguyên chất, không thêm đường.",
+    "allergy": "sữa",
+    "expected": "clear"
+  },
+  {
+    "text": "Khoai lang tím, dầu hướng dương, muối biển.",
+    "allergy": "sữa",
+    "expected": "clear"
+  },
+  {
+    "text": "Thạch: nước cam, đường, bột rau câu. Không chứa sữa.",
+    "allergy": "sữa",
+    "expected": "clear"
+  },
+  {
+    "text": "Gạo xay, nước, men, muối. Sản phẩm không sử dụng sữa bò.",
+    "allergy": "sữa",
+    "expected": "clear"
+  },
+  {
+    "text": "Rau câu vị lá dứa: nước, lá dứa, đường, agar.",
+    "allergy": "sữa",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh khoai: khoai mì, nước cốt dừa, đường. Không trứng.",
+    "allergy": "trứng",
+    "expected": "clear"
+  },
+  {
+    "text": "Mứt gừng: gừng, đường kính trắng.",
+    "allergy": "trứng",
+    "expected": "clear"
+  },
+  {
+    "text": "Nấm mỡ, dầu ô liu, lá hương thảo, muối.",
+    "allergy": "trứng",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh cuốn chay (bột gạo, mộc nhĩ, hành phi, nước).",
+    "allergy": "trứng",
+    "expected": "clear"
+  },
+  {
+    "text": "Tắc xí muội: tắc, đường, muối; chế biến không dùng trứng.",
+    "allergy": "trứng",
+    "expected": "clear"
+  },
+  {
+    "text": "Muối ớt hạt: muối, ớt bột, lá chanh, đường.",
+    "allergy": "đậu phộng",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh đậu xanh: đậu xanh, đường, dầu dừa.",
+    "allergy": "đậu phộng",
+    "expected": "clear"
+  },
+  {
+    "text": "Thành phần trà: hoa cúc, cam thảo, lạc tiên.",
+    "allergy": "đậu phộng",
+    "expected": "clear"
+  },
+  {
+    "text": "Kẹo mè xửng: mè trắng, đường, bột nếp; không có lạc.",
+    "allergy": "đậu phộng",
+    "expected": "clear"
+  },
+  {
+    "text": "Bắp rang - bắp hạt, đường nâu, dầu ngô.",
+    "allergy": "đậu phộng",
+    "expected": "clear"
+  },
+  {
+    "text": "Chè đậu đen: đậu đen, đường thốt nốt, nước.",
+    "allergy": "đậu nành",
+    "expected": "clear"
+  },
+  {
+    "text": "Bot dau xanh, bot gao, la dua, duong",
+    "allergy": "đậu nành",
+    "expected": "clear"
+  },
+  {
+    "text": "Mắm chay từ nấm: nấm hương, muối, đường. Không đậu nành.",
+    "allergy": "đậu nành",
+    "expected": "clear"
+  },
+  {
+    "text": "Hạt sen sấy: hạt sen, dầu dừa, muối.",
+    "allergy": "đậu nành",
+    "expected": "clear"
+  },
+  {
+    "text": "Nước ép ổi: ổi hồng, nước, đường.",
+    "allergy": "đậu nành",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh đúc: bột gạo, bột năng, nước, muối.",
+    "allergy": "lúa mì",
+    "expected": "clear"
+  },
+  {
+    "text": "Kẹo chanh gừng: đường, nước cốt chanh, gừng.",
+    "allergy": "lúa mì",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh khoai mì nướng: củ sắn, đường, dừa nạo.",
+    "allergy": "lúa mì",
+    "expected": "clear"
+  },
+  {
+    "text": "Miến dong: tinh bột dong riềng và nước. Không có bột mì.",
+    "allergy": "lúa mì",
+    "expected": "clear"
+  },
+  {
+    "text": "Bột ngũ cốc: kê, gạo lứt, bắp, hạt sen.",
+    "allergy": "lúa mì",
+    "expected": "clear"
+  },
+  {
+    "text": "Mắm cá linh, đường, tỏi, ớt; không có tôm.",
+    "allergy": "tôm",
+    "expected": "clear"
+  },
+  {
+    "text": "Rau củ sấy gồm cà rốt, cải bó xôi, khoai tây, củ dền.",
+    "allergy": "tôm",
+    "expected": "clear"
+  },
+  {
+    "text": "Chả mực: mực ống, tiêu, nước mắm cá, bột năng.",
+    "allergy": "tôm",
+    "expected": "clear"
+  },
+  {
+    "text": "Nước rau má: rau má, nước lọc, đường phèn.",
+    "allergy": "tôm",
+    "expected": "clear"
+  },
+  {
+    "text": "Tôm chay từ củ konjac (bột konjac, nước, bột củ dền). Không chứa tôm.",
+    "allergy": "tôm",
+    "expected": "clear"
+  },
+  {
+    "text": "Cháo thịt bằm: gạo tẻ, thịt nạc heo, ngò rí.",
+    "allergy": "cua",
+    "expected": "clear"
+  },
+  {
+    "text": "Chả tôm: tôm bạc, củ sắn, tỏi, bột năng. Không cua.",
+    "allergy": "cua",
+    "expected": "clear"
+  },
+  {
+    "text": "Dưa cải chua: cải bẹ, muối, đường, nước.",
+    "allergy": "cua",
+    "expected": "clear"
+  },
+  {
+    "text": "sot ca chua: ca chua, hanh tay, duong, muoi",
+    "allergy": "cua",
+    "expected": "clear"
+  },
+  {
+    "text": "Súp bí đỏ: bí đỏ, khoai tây, nước, kem sữa.",
+    "allergy": "cua",
+    "expected": "clear"
+  },
+  {
+    "text": "Trứng gà, nấm, tỏi, hành lá, muối.",
+    "allergy": "cá",
+    "expected": "clear"
+  },
+  {
+    "text": "Cà pháo muối: cà pháo, riềng, muối, nước.",
+    "allergy": "cá",
+    "expected": "clear"
+  },
+  {
+    "text": "Sốt cà chua: cà chua, dầu thực vật, húng quế.",
+    "allergy": "cá",
+    "expected": "clear"
+  },
+  {
+    "text": "Chả giò rau củ: cà rốt, khoai môn, bánh tráng, dầu ngô. Không cá.",
+    "allergy": "cá",
+    "expected": "clear"
+  },
+  {
+    "text": "Bánh cuộn cacao: bột gạo, cacao, đường, dầu dừa.",
+    "allergy": "cá",
+    "expected": "clear"
+  },
+  {
+    "text": "Mứt me: me chín, đường, gừng.",
+    "allergy": "mè",
+    "expected": "clear"
+  },
+  {
+    "text": "Hỗn hợp nấu chè (đậu đỏ, bo bo, bột báng, hạt sen).",
+    "allergy": "mè",
+    "expected": "clear"
+  },
+  {
+    "text": "Salad rong biển: rong biển, giấm gạo, muối. Không vừng.",
+    "allergy": "mè",
+    "expected": "clear"
+  },
+  {
+    "text": "Bột cà ri: nghệ, hạt mùi, thì là, quế, ớt.",
+    "allergy": "hạt điều",
+    "expected": "clear"
+  },
+  {
+    "text": "Kẹo hạt: hạt hướng dương, hạt bí, mật ong. Không hạt điều.",
+    "allergy": "hạt điều",
+    "expected": "clear"
+  },
+  {
+    "text": "",
+    "allergy": "sữa",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "   ",
+    "allergy": "trứng",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "\n\t ",
+    "allergy": "đậu phộng",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Chưa cập nhật thành phần.",
+    "allergy": "đậu nành",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Không rõ thành phần",
+    "allergy": "lúa mì",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Thành phần: chưa có thông tin",
+    "allergy": "tôm",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "N/A",
+    "allergy": "cua",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Thông tin nguyên liệu đang bổ sung",
+    "allergy": "cá",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Chưa xác định",
+    "allergy": "mè",
+    "expected": "insufficient_data"
+  },
+  {
+    "text": "Thành phần: ...",
+    "allergy": "hạt điều",
+    "expected": "insufficient_data"
+  }
+]

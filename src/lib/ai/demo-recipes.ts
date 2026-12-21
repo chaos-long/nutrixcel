@@ -1,5 +1,5 @@
-import { withBasePath } from "@/lib/base-path";
 import { formatScaledQuantity, normalizeVietnamese } from "@/lib/utils";
+import { RECIPE_TEXT } from "@/lib/i18n/recipe-text";
 import type { RawDishDecomposition } from "@/lib/medical/types";
 
 interface DemoRecipeEntry {
@@ -11,7 +11,6 @@ interface DemoRecipeEntry {
 export interface FeaturedDishMeta {
   name: string;
   hint: string;
-  imageUrl: string;
   totalMinutes: number;
   categoryLabel: string;
 }
@@ -20,79 +19,52 @@ export const FEATURED_DEMO_DISHES: FeaturedDishMeta[] = [
   {
     name: "Thịt kho tàu",
     hint: "Đường, thịt ba chỉ, nước dừa",
-    imageUrl: withBasePath("/images/dishes/thit-kho-tau.jpg"),
     totalMinutes: 65,
     categoryLabel: "Món kho",
   },
   {
     name: "Canh chua cá lóc",
-    hint: "Có khế chua — thử với Suy thận",
-    imageUrl: withBasePath("/images/dishes/canh-chua-ca-loc.jpg"),
+    hint: "Cá lóc, khế chua, rau thơm",
     totalMinutes: 35,
     categoryLabel: "Món canh",
   },
   {
     name: "Gỏi bưởi tôm thịt",
-    hint: "Thử tương tác thuốc Statin + Bưởi",
-    imageUrl: withBasePath("/images/dishes/goi-buoi-tom-thit.jpg"),
+    hint: "Bưởi, tôm, thịt heo",
     totalMinutes: 30,
     categoryLabel: "Món gỏi",
   },
   {
     name: "Bún bò Huế",
     hint: "Mắm ruốc, sa tế, nước hầm xương",
-    imageUrl: withBasePath("/images/dishes/bun-bo-hue.jpg"),
     totalMinutes: 115,
     categoryLabel: "Món nước",
   },
   {
     name: "Phở bò tái nạm",
     hint: "Xương bò, bánh phở, nạm bò",
-    imageUrl: withBasePath("/images/dishes/pho-bo.jpg"),
     totalMinutes: 140,
     categoryLabel: "Món nước",
   },
   {
     name: "Cá kho tộ",
     hint: "Tóp mỡ, nước màu đường, nước mắm",
-    imageUrl: withBasePath("/images/dishes/ca-kho-to.jpg"),
     totalMinutes: 45,
     categoryLabel: "Món kho",
   },
   {
     name: "Gà chiên nước mắm",
     hint: "Chiên ngập dầu, da gà, đường",
-    imageUrl: withBasePath("/images/dishes/ga-chien-nuoc-mam.jpg"),
     totalMinutes: 40,
     categoryLabel: "Món chiên",
   },
   {
     name: "Ức gà áp chảo bông cải xanh",
-    hint: "Món chuẩn lành mạnh đối chiếu",
-    imageUrl: withBasePath("/images/dishes/uc-ga-ap-chao.jpg"),
+    hint: "Ức gà, bông cải xanh",
     totalMinutes: 30,
     categoryLabel: "Ăn lành mạnh",
   },
 ];
-
-export function getDishImageUrl(dishName: string): string | null {
-  const norm = normalizeVietnamese(dishName);
-  for (const dish of FEATURED_DEMO_DISHES) {
-    const normDish = normalizeVietnamese(dish.name);
-    if (norm.includes(normDish) || normDish.includes(norm)) {
-      return dish.imageUrl;
-    }
-  }
-  if (norm.includes("pho bo")) return withBasePath("/images/dishes/pho-bo.jpg");
-  if (norm.includes("bun bo")) return withBasePath("/images/dishes/bun-bo-hue.jpg");
-  if (norm.includes("canh chua")) return withBasePath("/images/dishes/canh-chua-ca-loc.jpg");
-  if (norm.includes("thit kho")) return withBasePath("/images/dishes/thit-kho-tau.jpg");
-  if (norm.includes("ca kho")) return withBasePath("/images/dishes/ca-kho-to.jpg");
-  if (norm.includes("goi buoi")) return withBasePath("/images/dishes/goi-buoi-tom-thit.jpg");
-  if (norm.includes("ga chien")) return withBasePath("/images/dishes/ga-chien-nuoc-mam.jpg");
-  if (norm.includes("uc ga")) return withBasePath("/images/dishes/uc-ga-ap-chao.jpg");
-  return null;
-}
 
 const DEMO_RECIPES: DemoRecipeEntry[] = [
   {
@@ -2545,6 +2517,35 @@ function matchesTokenPhrase(haystack: string, phrase: string): boolean {
   return new RegExp(`(?:^|\\s)${escaped}(?:$|\\s)`, "i").test(haystack);
 }
 
+function getEnglishExactAliases(entry: DemoRecipeEntry): string[] {
+  const candidates = new Set<string>();
+  const addEnglish = (en?: string) => {
+    if (!en) return;
+    const norm = normalizeVietnamese(en);
+    if (norm) candidates.add(norm);
+    const withoutParen = en.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+    const normBase = normalizeVietnamese(withoutParen);
+    if (normBase && normBase.split(" ").length >= 2) {
+      candidates.add(normBase);
+    }
+  };
+
+  addEnglish(RECIPE_TEXT[entry.recipe.dishName]);
+
+  const normDish = normalizeVietnamese(entry.recipe.dishName);
+  for (const featured of FEATURED_DEMO_DISHES) {
+    const normFeatured = normalizeVietnamese(featured.name);
+    if (
+      normFeatured === normDish ||
+      entry.aliases.includes(normFeatured)
+    ) {
+      addEnglish(RECIPE_TEXT[featured.name]);
+    }
+  }
+
+  return Array.from(candidates);
+}
+
 /**
  * Strictly matches a dish or beverage name against the curated offline library.
  * Returns null if unmatched — NEVER fabricates synthetic meat/seafood ingredients.
@@ -2552,14 +2553,18 @@ function matchesTokenPhrase(haystack: string, phrase: string): boolean {
 export function findDemoDishDecomposition(
   dishName: string,
   servings: number
-): { decomposition: RawDishDecomposition; exactMatch: true } | null {
+): { decomposition: RawDishDecomposition; exactMatch: boolean } | null {
   const normInput = normalizeVietnamese(dishName);
   if (!normInput) return null;
 
-  // 1. Exact alias or dishName match (highest precision)
+  // 1. Exact alias, canonical dishName, or translated English dish/featured name match (highest precision)
   for (const entry of DEMO_RECIPES) {
     const normDish = normalizeVietnamese(entry.recipe.dishName);
-    if (normInput === normDish || entry.aliases.some((a) => normInput === a)) {
+    if (
+      normInput === normDish ||
+      entry.aliases.some((a) => normInput === a) ||
+      getEnglishExactAliases(entry).some((a) => normInput === a)
+    ) {
       return {
         decomposition: scaleDemoRecipe(entry.recipe, servings),
         exactMatch: true,
@@ -2586,7 +2591,7 @@ export function findDemoDishDecomposition(
   if (bestPhraseEntry) {
     return {
       decomposition: scaleDemoRecipe(bestPhraseEntry.recipe, servings),
-      exactMatch: true,
+      exactMatch: false,
     };
   }
 
@@ -2620,7 +2625,7 @@ export function findDemoDishDecomposition(
     if (bestEntry) {
       return {
         decomposition: scaleDemoRecipe(bestEntry.recipe, servings),
-        exactMatch: true,
+        exactMatch: false,
       };
     }
   }
@@ -2701,5 +2706,5 @@ export function getDemoSuggestions(query: string, limit = 6): string[] {
   });
 
   scored.sort((a, b) => (b.overlap !== a.overlap ? b.overlap - a.overlap : a.idx - b.idx));
-  return scored.slice(0, limit).map((s) => s.name);
+  return scored.filter(s => s.overlap > 0).slice(0, limit).map(s => s.name);
 }

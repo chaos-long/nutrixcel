@@ -1,9 +1,4 @@
-import {
-  MARKET_AISLE_LABELS,
-  MARKET_AISLE_ORDER,
-  type ExcludedBlockedItem,
-  type SafeShoppingItem,
-} from "./shopping-builder";
+import type { SafeShoppingItem } from "./shopping-builder";
 
 export type StoreProviderId =
   | "google_shopping"
@@ -20,16 +15,13 @@ export interface StoreProviderMeta {
   isOnline: boolean;
 }
 
-/**
- * Only empirically live-verified Vietnamese shopping search endpoints (HTTP 200,
- * real Vietnamese product search results, zero login walls, zero 404s).
- */
+// Search only. Product availability and prices are controlled by each store.
 export const STORE_PROVIDERS: StoreProviderMeta[] = [
   {
     id: "google_shopping",
     label: "Google Shopping",
     shortLabel: "Google",
-    description: "So giá mọi siêu thị VN cùng lúc",
+    description: "Tìm kiếm và so sánh giá",
     isOnline: true,
   },
   {
@@ -99,53 +91,48 @@ export function getDirectBuyUrl(
   }
 }
 
-/**
- * Formats a clean Vietnamese family grocery list grouped by market aisle
- * for 1-tap sharing over Zalo / Messenger / SMS.
- */
-export function formatZaloMarketChecklist(params: {
-  title: string;
-  items: SafeShoppingItem[];
-  ownedItemIds: ReadonlySet<string>;
-  excludedBlocked: ExcludedBlockedItem[];
-  protectionSummary?: string;
-}): string {
-  const toBuy = params.items.filter((i) => !params.ownedItemIds.has(i.id));
-  if (toBuy.length === 0) return "";
-
-  const lines: string[] = [];
-  lines.push(`DANH SÁCH ĐI CHỢ — ${params.title.toUpperCase()}`);
-  if (params.protectionSummary) {
-    lines.push(`Lọc an toàn cho: ${params.protectionSummary}`);
-  }
-  lines.push("");
-
-  for (const aisle of MARKET_AISLE_ORDER) {
-    const aisleItems = toBuy.filter((i) => i.aisle === aisle);
-    if (aisleItems.length === 0) continue;
-    lines.push(`[${MARKET_AISLE_LABELS[aisle]}]`);
-    for (const item of aisleItems) {
-      const qty =
-        item.quantityText && item.quantityText.length <= 30
-          ? ` (${item.quantityText})`
-          : "";
-      const swapTag =
-        item.status === "substitute" && item.replacedOriginalName
-          ? ` [thay cho ${item.replacedOriginalName}]`
-          : "";
-      lines.push(`- ${item.purchaseQuery}${qty}${swapTag}`);
-    }
-    lines.push("");
-  }
-
-  if (params.excludedBlocked.length > 0) {
-    const blockedNames = Array.from(
-      new Set(params.excludedBlocked.map((b) => b.name))
-    );
-    lines.push(
-      `KHÔNG MUA (đã chặn theo bệnh nền/thuốc): ${blockedNames.join(", ")}`
-    );
-  }
-
-  return lines.join("\n").trim();
+export interface ShareableShoppingItem {
+  name: string;
+  quantity: string;
 }
+
+// A substitute's quantityText can be a recipe, a warning, or a replacement
+// instruction. Accept grocery measures only, never the rest of that text.
+const groceryMeasure = /^(?:vừa đủ|\d+(?:[.,/]\d+)?(?:\s*[-–]\s*\d+(?:[.,]\d+)?)?\s*(?:kg|gam|g|mg|ml|lít|l|quả|trái|củ|tép|nhánh|bó|cây|lá|lát|miếng|con|cái|viên|bìa|hộp|gói|chai|lon|túi|chén|bát|cốc|ly|(?:thìa|muỗng)(?: canh| cà phê)?)?)(?=$|[\s(])/iu;
+
+function groceryQuantity(text: string) {
+  return text.split("+")
+    .map((part) => part.trim().match(groceryMeasure)?.[0].trim())
+    .filter(Boolean)
+    .join(" + ");
+}
+
+export function buildShareableShoppingList(
+  items: readonly SafeShoppingItem[],
+  ownedItemIds: ReadonlySet<string> = new Set()
+): ShareableShoppingItem[] {
+  const result: ShareableShoppingItem[] = [];
+  for (const item of items) {
+    if (ownedItemIds.has(item.id)) continue;
+    // Use the same product label as the shopping panel. Descriptive ingredient
+    // names and substitution hints may mention foods the buyer must not see.
+    const name = (item.purchaseQuery.trim() || item.name.trim())
+      .split(/[\r\n(\[|:;]|\s+[-–—]\s+|\s+(?:thay cho|thay thế|cho người|dành cho)\s+/iu, 1)[0]
+      .trim();
+    if (name) result.push({ name, quantity: groceryQuantity(item.quantityText) });
+  }
+  return result;
+}
+
+export function formatShoppingListText(items: readonly ShareableShoppingItem[]) {
+  return items.map(({ name, quantity }) => quantity ? `${name} — ${quantity}` : name).join("\n");
+}
+
+export function formatGroceryChecklist(params: {
+  items: readonly SafeShoppingItem[];
+  ownedItemIds?: ReadonlySet<string>;
+}): string {
+  return formatShoppingListText(buildShareableShoppingList(params.items, params.ownedItemIds));
+}
+
+export { formatGroceryChecklist as formatZaloMarketChecklist };

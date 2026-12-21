@@ -4,7 +4,6 @@ import {
   findDemoDishDecomposition,
 } from "@/lib/ai/demo-recipes";
 import {
-  clearDecompositionCacheForTest,
   decomposeDish,
   DEFAULT_GEMINI_MODEL,
   OfflineDemoUnmatchedError,
@@ -14,6 +13,12 @@ import { runMedicalGuardrail } from "@/lib/medical/guardrail-engine";
 import { estimateDishNutrition } from "@/lib/nutrition/estimator";
 
 describe("Dish & Beverage Decomposer Accuracy (Anti-Hallucination)", () => {
+  it("rejects duplicate ingredient IDs before editing or accepting swaps", () => {
+    const recipe = findDemoDishDecomposition("Thịt kho tàu", 2)!.decomposition;
+    const ingredients = [recipe.ingredients[0], { ...recipe.ingredients[1], id: recipe.ingredients[0].id }];
+    expect(RawDishDecompositionSchema.safeParse({ ...recipe, ingredients }).success).toBe(false);
+  });
+
   it("decomposes Bún đậu mắm tôm authentically without fabricating fresh shrimp/seafood", () => {
     const matched = findDemoDishDecomposition("bún đậu mắm tôm", 2);
     expect(matched).not.toBeNull();
@@ -212,9 +217,10 @@ describe("Dish & Beverage Decomposer Accuracy (Anti-Hallucination)", () => {
     }
   });
 
-  it("uses gemini-3.5-flash-lite as fast default and caches repeated Live AI decompositions", async () => {
+  it("uses the configured Gemini provider and does not share live requests between users", async () => {
     expect(DEFAULT_GEMINI_MODEL).toBe("gemini-3.5-flash-lite");
-    clearDecompositionCacheForTest();
+    vi.stubEnv("AI_PROVIDER", "gemini");
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
 
     const mockPayload = {
       candidates: [
@@ -272,31 +278,31 @@ describe("Dish & Beverage Decomposer Accuracy (Anti-Hallucination)", () => {
       const first = await decomposeDish({
         dishName: "Bánh xèo miền Tây",
         servings: 2,
-        customCredentials: { provider: "gemini", apiKey: "test-key" },
+        consent: true,
       });
       expect(first.sourceMode).toBe("live_ai");
       expect(fetchSpy).toHaveBeenCalledTimes(1);
 
-      // Second identical call should hit LRU cache (still 1 fetch total)
+      // Identical live requests must not reuse another user’s results.
       const second = await decomposeDish({
         dishName: "bánh xèo miền tây",
         servings: 2,
-        customCredentials: { provider: "gemini", apiKey: "test-key" },
+        consent: true,
       });
       expect(second.decomposition.dishName).toBe("Bánh xèo miền Tây");
-      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      expect(fetchSpy).toHaveBeenCalledTimes(2);
 
       // skipCache: true must force a fresh LLM call
       await decomposeDish({
         dishName: "Bánh xèo miền Tây",
         servings: 2,
         skipCache: true,
-        customCredentials: { provider: "gemini", apiKey: "test-key" },
+        consent: true,
       });
-      expect(fetchSpy).toHaveBeenCalledTimes(2);
+      expect(fetchSpy).toHaveBeenCalledTimes(3);
     } finally {
       fetchSpy.mockRestore();
-      clearDecompositionCacheForTest();
+      vi.unstubAllEnvs();
     }
   });
 });

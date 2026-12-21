@@ -140,3 +140,9 @@ export function calculateBmiAndTdee(input: BiometricsInput): BmiTdeeResult {
     idealWeightRangeKg,
   };
 }
+
+
+export function hasAdultMeasurements({ age, weightKg, heightCm }: BiometricsInput): boolean {
+  return Number.isInteger(age) && age >= 20 && age <= 110 &&
+    weightKg >= 20 && weightKg <= 250 && heightCm >= 100 && heightCm <= 230;
+}

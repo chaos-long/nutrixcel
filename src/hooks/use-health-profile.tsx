@@ -1,44 +1,33 @@
 "use client";
 
 import * as React from "react";
-import type { ActivityLevel, Gender } from "@/lib/health/bmi-tdee";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useLocale } from "@/lib/i18n/locale";
+import { SCANNER_TEXT } from "@/lib/i18n/scanner-text";
 import type {
   ConditionId,
   FamilyMemberProfile,
   MedicationId,
 } from "@/lib/medical/types";
-import type { AiProviderId } from "@/lib/ai/providers";
+import { isMeaningfulAllergy } from "@/lib/medical/criteria";
 import type { MealLogEntry } from "@/lib/nutrition/diary-storage";
 
-export interface UserBiometrics {
-  age: number;
-  weightKg: number;
-  heightCm: number;
-  gender: Gender;
-  activityLevel: ActivityLevel;
-}
+import {
+  clearNutriXcelStorage,
+  computeCombinedProfile,
+  DISH_CACHE_KEY,
+  LEGACY_KEYS,
+  newProfile,
+  PROFILE_KEY,
+  readProfileStorage,
+  removeLegacyProfiles,
+  saveProfile,
+  type HealthProfileState,
+  type UserBiometrics,
+} from "@/lib/privacy/profile-storage";
 
-export interface CustomAiConfig {
-  provider: AiProviderId;
-  apiKey: string;
-  model: string;
-  forceDemo: boolean;
-}
-
-export interface HealthProfileState {
-  fullName: string;
-  members: FamilyMemberProfile[];
-  activeMemberIds: string[];
-  editingMemberId: string;
-  /** Combined effective arrays across all activeMemberIds (kept in sync automatically) */
-  conditions: ConditionId[];
-  medications: MedicationId[];
-  allergies: string[];
-  biometrics: UserBiometrics;
-  customAi: CustomAiConfig;
-  recentDishes: string[];
-  mealLogs: MealLogEntry[];
-}
+export type { HealthProfileState, UserBiometrics } from "@/lib/privacy/profile-storage";
 
 export const FAMILY_MEMBER_PRESETS: Array<Omit<FamilyMemberProfile, "id">> = [
   {
@@ -61,60 +50,62 @@ export const FAMILY_MEMBER_PRESETS: Array<Omit<FamilyMemberProfile, "id">> = [
   },
 ];
 
-const STORAGE_KEY = "nutrixcel_v3_profile";
-const LEGACY_V2_KEY = "nutrixcel_v2_profile";
+interface ProfileSession {
+  personal: HealthProfileState;
+  sample: HealthProfileState | null;
+  legacy: HealthProfileState | null;
+  rememberOnDevice: boolean;
+  storageError: string | null;
+  hydrated: boolean;
+}
 
-const DEFAULT_SELF_MEMBER: FamilyMemberProfile = {
-  id: "self",
-  name: "Bản thân",
-  conditions: ["diabetes", "hypertension"],
-  medications: [],
-  allergies: [],
-};
-
-function computeCombinedProfile(
-  members: FamilyMemberProfile[],
-  activeMemberIds: string[]
-) {
-  const active = members.filter((m) => activeMemberIds.includes(m.id));
-  const target = active.length > 0 ? active : members.slice(0, 1);
+function emptySession(hydrated = false): ProfileSession {
   return {
-    conditions: Array.from(new Set(target.flatMap((m) => m.conditions))),
-    medications: Array.from(new Set(target.flatMap((m) => m.medications))),
-    allergies: Array.from(new Set(target.flatMap((m) => m.allergies))),
+    personal: newProfile(),
+    sample: null,
+    legacy: null,
+    rememberOnDevice: false,
+    storageError: null,
+    hydrated,
   };
 }
 
-const DEFAULT_PROFILE: HealthProfileState = {
-  fullName: "",
-  members: [DEFAULT_SELF_MEMBER],
-  activeMemberIds: ["self"],
-  editingMemberId: "self",
-  conditions: DEFAULT_SELF_MEMBER.conditions,
-  medications: DEFAULT_SELF_MEMBER.medications,
-  allergies: DEFAULT_SELF_MEMBER.allergies,
-  biometrics: {
-    age: 45,
-    weightKg: 65,
-    heightCm: 165,
-    gender: "male",
-    activityLevel: "light",
-  },
-  customAi: {
-    provider: "gemini",
-    apiKey: "",
-    model: "",
-    forceDemo: false,
-  },
-  recentDishes: [],
-  mealLogs: [],
-};
+const readError = "Không thể truy cập bộ nhớ trình duyệt. Hồ sơ hiện chỉ dùng trong thẻ này.";
+const writeError = "Không thể lưu thay đổi. Hãy kiểm tra dữ liệu, dung lượng và quyền lưu của trình duyệt.";
+const clearError = "Đã xóa dữ liệu trong bộ nhớ tạm nhưng có thể còn bản lưu trên thiết bị. Hãy kiểm tra quyền lưu và thử xóa lại.";
+
+function loadSession(): ProfileSession {
+  const session = emptySession(true);
+  try {
+    const saved = readProfileStorage(window.localStorage);
+    if (saved.mode === "saved") {
+      session.personal = saved.profile;
+      session.legacy = saved.legacy ?? null;
+      session.rememberOnDevice = true;
+    } else if (saved.mode === "legacy") {
+      session.legacy = saved.profile;
+    } else if (saved.mode === "invalid") {
+      session.storageError = "Không thể đọc hồ sơ đã lưu. NutriXcel đang dùng hồ sơ trống trong thẻ này.";
+    }
+  } catch {
+    session.storageError = readError;
+  }
+  return session;
+}
 
 interface HealthProfileContextValue {
   profile: HealthProfileState;
   activeMembers: FamilyMemberProfile[];
   editingMember: FamilyMemberProfile;
   hydrated: boolean;
+  isSample: boolean;
+  useSampleProfile: () => void;
+  leaveSampleProfile: () => void;
+  rememberOnDevice: boolean;
+  setRememberOnDevice: (remember: boolean) => void;
+  hasLegacyProfile: boolean;
+  discardLegacyProfile: () => void;
+  storageError: string | null;
   toggleCondition: (conditionId: ConditionId) => void;
   toggleMedication: (medicationId: MedicationId) => void;
   addAllergy: (allergy: string) => void;
@@ -126,7 +117,6 @@ interface HealthProfileContextValue {
   removeFamilyMember: (memberId: string) => void;
   updateBiometrics: (patch: Partial<UserBiometrics>) => void;
   setFullName: (name: string) => void;
-  updateCustomAi: (patch: Partial<CustomAiConfig>) => void;
   recordRecentDish: (dishName: string) => void;
   logMeal: (entry: Omit<MealLogEntry, "id" | "createdAt">) => void;
   deleteMealLog: (logId: string) => void;
@@ -141,103 +131,148 @@ export function HealthProfileProvider({
 }: {
   children: React.ReactNode;
 }) {
-  const [profile, setProfile] =
-    React.useState<HealthProfileState>(DEFAULT_PROFILE);
-  const [hydrated, setHydrated] = React.useState(false);
+  const pathname = usePathname();
+  const { locale, t } = useLocale();
+  const [session, setSession] = React.useState(() => emptySession());
+  const { personal, sample, legacy, rememberOnDevice, storageError, hydrated } = session;
+  const profile = sample ?? personal;
+  const savedProfile = React.useRef<HealthProfileState | null>(null);
+  const resetChannel = React.useRef<BroadcastChannel | null>(null);
+  const [resetVersion, remountChildren] = React.useReducer((n) => n + 1, 0);
 
-  React.useEffect(() => {
-    try {
-      const savedV3 = window.localStorage.getItem(STORAGE_KEY);
-      if (savedV3) {
-        const parsed = JSON.parse(savedV3) as Partial<HealthProfileState>;
-        const members =
-          Array.isArray(parsed.members) && parsed.members.length > 0
-            ? parsed.members
-            : DEFAULT_PROFILE.members;
-        const activeIds =
-          Array.isArray(parsed.activeMemberIds) &&
-          parsed.activeMemberIds.length > 0
-            ? parsed.activeMemberIds.filter((id) =>
-                members.some((m) => m.id === id)
-              )
-            : [members[0].id];
-        const safeActiveIds = activeIds.length > 0 ? activeIds : [members[0].id];
-        const editingId =
-          parsed.editingMemberId &&
-          members.some((m) => m.id === parsed.editingMemberId)
-            ? parsed.editingMemberId
-            : safeActiveIds[0];
-        const combined = computeCombinedProfile(members, safeActiveIds);
-
-        setProfile((prev) => ({
-          ...prev,
-          ...parsed,
-          members,
-          activeMemberIds: safeActiveIds,
-          editingMemberId: editingId,
-          ...combined,
-          biometrics: { ...prev.biometrics, ...(parsed.biometrics ?? {}) },
-          customAi: { ...prev.customAi, ...(parsed.customAi ?? {}) },
-          recentDishes: Array.isArray(parsed.recentDishes)
-            ? parsed.recentDishes
-            : prev.recentDishes,
-          mealLogs: Array.isArray(parsed.mealLogs) ? parsed.mealLogs : [],
-        }));
-      } else {
-        // Seamless migration from v2.x localStorage
-        const legacy = window.localStorage.getItem(LEGACY_V2_KEY);
-        if (legacy) {
-          const parsed = JSON.parse(legacy) as {
-            fullName?: string;
-            conditions?: ConditionId[];
-            medications?: MedicationId[];
-            allergies?: string[];
-            biometrics?: Partial<UserBiometrics>;
-            customAi?: Partial<CustomAiConfig>;
-            recentDishes?: string[];
-          };
-          const migratedSelf: FamilyMemberProfile = {
-            id: "self",
-            name: parsed.fullName?.trim() || "Bản thân",
-            conditions: Array.isArray(parsed.conditions)
-              ? parsed.conditions
-              : DEFAULT_SELF_MEMBER.conditions,
-            medications: Array.isArray(parsed.medications)
-              ? parsed.medications
-              : [],
-            allergies: Array.isArray(parsed.allergies) ? parsed.allergies : [],
-          };
-          const combined = computeCombinedProfile([migratedSelf], ["self"]);
-          setProfile((prev) => ({
-            ...prev,
-            fullName: parsed.fullName || "",
-            members: [migratedSelf],
-            activeMemberIds: ["self"],
-            editingMemberId: "self",
-            ...combined,
-            biometrics: { ...prev.biometrics, ...(parsed.biometrics ?? {}) },
-            customAi: { ...prev.customAi, ...(parsed.customAi ?? {}) },
-            recentDishes: Array.isArray(parsed.recentDishes)
-              ? parsed.recentDishes
-              : [],
-          }));
-        }
-      }
-    } catch {
-      // Ignore corrupt storage gracefully
-    } finally {
-      setHydrated(true);
-    }
+  const resetMemory = React.useCallback((cleared: boolean) => {
+    savedProfile.current = null;
+    setSession({ ...emptySession(true), storageError: cleared ? null : clearError });
+    // Remove old results and form values held in descendants, including in other tabs.
+    remountChildren();
   }, []);
 
   React.useEffect(() => {
-    if (!hydrated) return;
+    const syncStorage = (event?: StorageEvent) => {
+      if (event?.key && event.key !== PROFILE_KEY && !LEGACY_KEYS.some((key) => key === event.key)) return;
+      const next = loadSession();
+      // Follow storage changes only in tabs that loaded or explicitly saved this profile.
+      // A full erasure also reaches independent temporary tabs via the reset channel.
+      const followsSavedProfile = !event || savedProfile.current !== null;
+      if (followsSavedProfile) savedProfile.current = next.rememberOnDevice ? next.personal : null;
+      if (event && (!event.key || (followsSavedProfile && event.key === PROFILE_KEY && !event.newValue)) && !next.rememberOnDevice) {
+        resetMemory(!next.storageError);
+        return;
+      }
+      setSession((prev) => {
+        if (!event) return next;
+        // Another tab opting in must not replace this tab’s temporary edits or start saving them.
+        if (!prev.rememberOnDevice) {
+          return { ...prev, legacy: next.legacy, storageError: next.storageError };
+        }
+        return { ...next, sample: prev.sample };
+      });
+    };
+    syncStorage();
+    window.addEventListener("storage", syncStorage);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      window.sessionStorage.removeItem(DISH_CACHE_KEY);
     } catch {
-      // Ignore storage quota errors
+      setSession((prev) => ({ ...prev, storageError: prev.storageError ?? "Không thể xóa bộ nhớ đệm của phiên cũ." }));
     }
-  }, [profile, hydrated]);
+
+    // A reset also needs to reach memory-only tabs, where no key exists to remove.
+    if (typeof BroadcastChannel !== "undefined") {
+      try {
+        const channel = new BroadcastChannel("nutrixcel-reset");
+        resetChannel.current = channel;
+        channel.onmessage = ({ data }) => {
+          if (data !== "reset") return;
+          try {
+            for (const key of [PROFILE_KEY, ...LEGACY_KEYS, DISH_CACHE_KEY]) window.sessionStorage.removeItem(key);
+            resetMemory(true);
+          } catch {
+            resetMemory(false);
+          }
+        };
+      } catch {
+        // The storage listener remains available when channels are blocked.
+      }
+    }
+    return () => {
+      window.removeEventListener("storage", syncStorage);
+      resetChannel.current?.close();
+      resetChannel.current = null;
+    };
+  }, [resetMemory]);
+
+  React.useEffect(() => {
+    if (!rememberOnDevice || personal === savedProfile.current) return;
+    try {
+      // A pending edit must not recreate a profile just erased in another tab.
+      if (!window.localStorage.getItem(PROFILE_KEY)) {
+        resetMemory(true);
+        return;
+      }
+      saveProfile(window.localStorage, personal);
+      savedProfile.current = personal;
+      setSession((prev) => prev.storageError ? { ...prev, storageError: null } : prev);
+    } catch {
+      setSession((prev) => ({ ...prev, storageError: writeError }));
+    }
+  }, [personal, rememberOnDevice, resetMemory]);
+
+  const setProfile = React.useCallback((update: (value: HealthProfileState) => HealthProfileState) => {
+    setSession((prev) => prev.sample
+      ? { ...prev, sample: update(prev.sample) }
+      : { ...prev, personal: update(prev.personal) });
+  }, []);
+
+  const useSampleProfile = React.useCallback(() => {
+    setSession((prev) => prev.sample ? prev : { ...prev, sample: newProfile(true) });
+  }, []);
+
+  const leaveSampleProfile = React.useCallback(() => {
+    setSession((prev) => ({ ...prev, sample: null }));
+    remountChildren();
+  }, []);
+
+  const discardLegacyProfile = React.useCallback(() => {
+    try {
+      removeLegacyProfiles(window.localStorage);
+      setSession((prev) => ({ ...prev, legacy: null, storageError: null }));
+    } catch {
+      setSession((prev) => ({ ...prev, storageError: "Không thể xóa hồ sơ cũ. Hãy kiểm tra quyền lưu và thử lại." }));
+    }
+  }, []);
+
+  const setRememberOnDevice = React.useCallback((remember: boolean) => {
+    if (!hydrated || sample || remember === rememberOnDevice) return;
+    const next = remember && legacy ? legacy : personal;
+    try {
+      if (remember) {
+        if (window.localStorage.getItem(PROFILE_KEY) && readProfileStorage(window.localStorage).mode === "saved" &&
+            !window.confirm(t(
+              "Thiết bị đã có hồ sơ được lưu từ thẻ khác. Thay thế bằng hồ sơ trong thẻ này?",
+              "This device already has a profile saved from another tab. Replace it with the profile in this tab?"
+            ))) return;
+        saveProfile(window.localStorage, next);
+      } else {
+        removeLegacyProfiles(window.localStorage);
+        window.localStorage.removeItem(PROFILE_KEY);
+      }
+      savedProfile.current = remember ? next : null;
+      setSession((prev) => ({
+        ...prev,
+        personal: next,
+        legacy: remember ? prev.legacy : null,
+        rememberOnDevice: remember,
+        storageError: null,
+      }));
+      // Keep the original available for retry if writing v4 failed.
+      if (legacy && remember) discardLegacyProfile();
+    } catch {
+      setSession((prev) => ({
+        ...prev,
+        storageError: remember ? writeError : "Không thể tắt lưu. Hãy kiểm tra quyền lưu và thử lại.",
+      }));
+    }
+  }, [discardLegacyProfile, hydrated, legacy, personal, rememberOnDevice, sample, t]);
 
   const mutateEditingMember = React.useCallback(
     (updater: (m: FamilyMemberProfile) => FamilyMemberProfile) => {
@@ -257,7 +292,7 @@ export function HealthProfileProvider({
         };
       });
     },
-    []
+    [setProfile]
   );
 
   const toggleCondition = React.useCallback(
@@ -293,7 +328,7 @@ export function HealthProfileProvider({
   const addAllergy = React.useCallback(
     (allergy: string) => {
       const clean = allergy.trim();
-      if (!clean) return;
+      if (!clean || !isMeaningfulAllergy(clean)) return;
       mutateEditingMember((m) => {
         if (m.allergies.some((a) => a.toLowerCase() === clean.toLowerCase())) {
           return m;
@@ -334,7 +369,7 @@ export function HealthProfileProvider({
         ...combined,
       };
     });
-  }, []);
+  }, [setProfile]);
 
   const selectSingleMember = React.useCallback((memberId: string) => {
     setProfile((prev) => {
@@ -347,14 +382,14 @@ export function HealthProfileProvider({
         ...combined,
       };
     });
-  }, []);
+  }, [setProfile]);
 
   const setEditingMemberId = React.useCallback((memberId: string) => {
     setProfile((prev) => {
       if (!prev.members.some((m) => m.id === memberId)) return prev;
       return { ...prev, editingMemberId: memberId };
     });
-  }, []);
+  }, [setProfile]);
 
   const addFamilyMember = React.useCallback(
     (member: Omit<FamilyMemberProfile, "id">) => {
@@ -373,12 +408,12 @@ export function HealthProfileProvider({
       });
       return id;
     },
-    []
+    [setProfile]
   );
 
   const removeFamilyMember = React.useCallback((memberId: string) => {
     setProfile((prev) => {
-      if (prev.members.length <= 1) return prev;
+      if (prev.members.length <= 1 || memberId === "self") return prev;
       const nextMembers = prev.members.filter((m) => m.id !== memberId);
       const nextActive = prev.activeMemberIds.filter((id) => id !== memberId);
       const safeActive =
@@ -387,6 +422,7 @@ export function HealthProfileProvider({
       return {
         ...prev,
         members: nextMembers,
+        mealLogs: prev.mealLogs.filter((entry) => entry.memberId !== memberId),
         activeMemberIds: safeActive,
         editingMemberId:
           prev.editingMemberId === memberId
@@ -395,7 +431,7 @@ export function HealthProfileProvider({
         ...combined,
       };
     });
-  }, []);
+  }, [setProfile]);
 
   const updateBiometrics = React.useCallback(
     (patch: Partial<UserBiometrics>) => {
@@ -404,19 +440,12 @@ export function HealthProfileProvider({
         biometrics: { ...prev.biometrics, ...patch },
       }));
     },
-    []
+    [setProfile]
   );
 
   const setFullName = React.useCallback((fullName: string) => {
     setProfile((prev) => ({ ...prev, fullName }));
-  }, []);
-
-  const updateCustomAi = React.useCallback((patch: Partial<CustomAiConfig>) => {
-    setProfile((prev) => ({
-      ...prev,
-      customAi: { ...prev.customAi, ...patch },
-    }));
-  }, []);
+  }, [setProfile]);
 
   const recordRecentDish = React.useCallback((dishName: string) => {
     const clean = dishName.trim();
@@ -430,7 +459,7 @@ export function HealthProfileProvider({
         recentDishes: [clean, ...filtered].slice(0, 6),
       };
     });
-  }, []);
+  }, [setProfile]);
 
   const logMeal = React.useCallback(
     (entry: Omit<MealLogEntry, "id" | "createdAt">) => {
@@ -444,7 +473,7 @@ export function HealthProfileProvider({
         mealLogs: [fullEntry, ...prev.mealLogs].slice(0, 200),
       }));
     },
-    []
+    [setProfile]
   );
 
   const deleteMealLog = React.useCallback((logId: string) => {
@@ -452,11 +481,12 @@ export function HealthProfileProvider({
       ...prev,
       mealLogs: prev.mealLogs.filter((l) => l.id !== logId),
     }));
-  }, []);
+  }, [setProfile]);
 
   const resetProfile = React.useCallback(() => {
-    setProfile(DEFAULT_PROFILE);
-  }, []);
+    resetMemory(clearNutriXcelStorage(window));
+    resetChannel.current?.postMessage("reset");
+  }, [resetMemory]);
 
   const activeMembers = React.useMemo(
     () =>
@@ -477,6 +507,14 @@ export function HealthProfileProvider({
       activeMembers,
       editingMember,
       hydrated,
+      isSample: sample !== null,
+      useSampleProfile,
+      leaveSampleProfile,
+      rememberOnDevice,
+      setRememberOnDevice,
+      hasLegacyProfile: legacy !== null,
+      discardLegacyProfile,
+      storageError,
       toggleCondition,
       toggleMedication,
       addAllergy,
@@ -488,7 +526,6 @@ export function HealthProfileProvider({
       removeFamilyMember,
       updateBiometrics,
       setFullName,
-      updateCustomAi,
       recordRecentDish,
       logMeal,
       deleteMealLog,
@@ -499,6 +536,14 @@ export function HealthProfileProvider({
       activeMembers,
       editingMember,
       hydrated,
+      sample,
+      useSampleProfile,
+      leaveSampleProfile,
+      rememberOnDevice,
+      setRememberOnDevice,
+      legacy,
+      discardLegacyProfile,
+      storageError,
       toggleCondition,
       toggleMedication,
       addAllergy,
@@ -510,7 +555,6 @@ export function HealthProfileProvider({
       removeFamilyMember,
       updateBiometrics,
       setFullName,
-      updateCustomAi,
       recordRecentDish,
       logMeal,
       deleteMealLog,
@@ -520,7 +564,24 @@ export function HealthProfileProvider({
 
   return (
     <HealthProfileContext.Provider value={value}>
-      {children}
+      {pathname.replace(/\/$/, "") !== "/privacy" && (legacy || storageError) && (
+        <aside role="status" className="border-b border-[var(--border)] bg-[var(--caution-bg)] print:hidden">
+          <div className="nx-wrap flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 text-sm leading-relaxed text-[var(--caution)]">
+            <span>
+              {storageError
+                ? (locale === "en" ? (SCANNER_TEXT[storageError] ?? storageError) : storageError)
+                : t(
+                    "Có hồ sơ cũ trên thiết bị này. Hãy chọn giữ hoặc xóa trước khi tiếp tục.",
+                    "A legacy profile was found on this device. Choose to keep or delete it before continuing."
+                  )}
+            </span>
+            <Link className="nx-link" href="/privacy">
+              {t("Quản lý quyền riêng tư", "Manage privacy")}
+            </Link>
+          </div>
+        </aside>
+      )}
+      <React.Fragment key={resetVersion}>{children}</React.Fragment>
     </HealthProfileContext.Provider>
   );
 }

@@ -16,14 +16,32 @@ import {
   FAMILY_MEMBER_PRESETS,
   useHealthProfile,
 } from "@/hooks/use-health-profile";
+import { useLocale } from "@/lib/i18n/locale";
+import { MEDICAL_TEXT } from "@/lib/i18n/medical-text";
+import { translateDomainText } from "@/lib/i18n/text";
 import { COMMON_ALLERGIES, CONDITIONS_LIST } from "@/lib/medical/conditions";
+import { isMeaningfulAllergy } from "@/lib/medical/criteria";
 import { MEDICATIONS_LIST } from "@/lib/medical/medications";
 import { cn } from "@/lib/utils";
 
+const DEFAULT_SELF_MEMBER_EN: Record<string, string> = {
+  "Bản thân": "Self",
+  "Hồ sơ mẫu": "Sample profile",
+};
+
+const PRESET_MEMBER_EN: Record<string, string> = {
+  "Bố": "Dad",
+  "Mẹ": "Mom",
+  "Ông / Bà (Thận)": "Grandparent (CKD)",
+};
+
 export function ConditionSelector() {
+  const { locale, t } = useLocale();
   const {
     profile,
     editingMember,
+    isSample,
+    rememberOnDevice,
     toggleCondition,
     toggleMedication,
     addAllergy,
@@ -34,13 +52,47 @@ export function ConditionSelector() {
     removeFamilyMember,
   } = useHealthProfile();
   const [customAllergy, setCustomAllergy] = React.useState("");
+  const [allergyError, setAllergyError] = React.useState("");
   const [newMemberName, setNewMemberName] = React.useState("");
+
+  const td = React.useCallback(
+    (text: string) =>
+      locale === "en" ? (MEDICAL_TEXT[text] ?? translateDomainText(text, locale)) : text,
+    [locale]
+  );
+
+  const displayMemberName = React.useCallback(
+    (member: { id: string; name: string }) => {
+      if (locale !== "en") return member.name;
+      if (member.id === "self" && member.name in DEFAULT_SELF_MEMBER_EN) {
+        return DEFAULT_SELF_MEMBER_EN[member.name];
+      }
+      return PRESET_MEMBER_EN[member.name] ?? member.name;
+    },
+    [locale]
+  );
+
+  const displayPresetName = React.useCallback(
+    (name: string) => (locale === "en" ? (PRESET_MEMBER_EN[name] ?? name) : name),
+    [locale]
+  );
+
+  const displayAllergy = React.useCallback(
+    (item: string) => (locale === "en" ? (MEDICAL_TEXT[item] ?? item) : item),
+    [locale]
+  );
 
   const handleAddCustomAllergy = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customAllergy.trim()) return;
-    addAllergy(customAllergy.trim());
-    toast.success(`Đã thêm dị ứng "${customAllergy.trim()}".`);
+    const clean = customAllergy.trim();
+    if (!clean) return;
+    if (!isMeaningfulAllergy(clean)) {
+      setAllergyError("invalid");
+      return;
+    }
+    setAllergyError("");
+    addAllergy(clean);
+    toast.success(t(`Đã thêm dị ứng "${clean}".`, `Added allergy "${clean}".`));
     setCustomAllergy("");
   };
 
@@ -55,21 +107,58 @@ export function ConditionSelector() {
       allergies: [],
     });
     setNewMemberName("");
-    toast.success(`Đã thêm thành viên "${clean}".`);
+    toast.success(t(`Đã thêm thành viên "${clean}".`, `Added member "${clean}".`));
   };
+
+  const editingName = displayMemberName(editingMember);
+  const localizedAllergyError = allergyError
+    ? t(
+        "Nhập tên dị nguyên có ít nhất 2 chữ cái (VD: sữa, đậu phộng, tôm).",
+        "Enter an allergen name with at least 2 letters (e.g., milk, peanut, shrimp)."
+      )
+    : "";
 
   return (
     <div className="space-y-6">
+      <p
+        role="status"
+        className="rounded-md border border-[var(--border)] bg-[var(--surface)] px-4 py-2.5 text-sm text-[var(--foreground)]"
+      >
+        <span className="font-semibold">
+          {isSample
+            ? t("Hồ sơ mẫu", "Sample profile")
+            : rememberOnDevice
+              ? t("Hồ sơ đã lưu", "Saved profile")
+              : t("Hồ sơ tạm thời", "Temporary profile")}
+        </span>
+        {" · "}
+        <span className="text-[var(--muted-foreground)]">
+          {isSample
+            ? t(
+                "Đang dùng dữ liệu minh họa, không thay đổi hồ sơ cá nhân.",
+                "Using fictional sample data; your personal profile is unchanged."
+              )
+            : rememberOnDevice
+              ? t("Thay đổi được lưu trên thiết bị này.", "Changes are saved on this device.")
+              : t(
+                  "Chỉ giữ trong thẻ này cho đến khi bạn bật lưu ở Quyền riêng tư.",
+                  "Kept in this tab only until you enable saving in Privacy."
+                )}
+        </span>
+      </p>
+
       {/* 0. Family Household Switcher */}
-      <Card>
+      <Card className="rounded-lg border-[var(--border)] bg-[var(--surface)] shadow-none">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg font-bold">
-            <Users className="size-5 text-neutral-700" />
-            Thành viên gia đình ({profile.members.length})
+          <CardTitle className="flex items-center gap-2 text-lg font-semibold text-[var(--foreground)]">
+            <Users className="size-5 text-[var(--muted-foreground)]" aria-hidden="true" />
+            {t(`Thành viên gia đình (${profile.members.length})`, `Family members (${profile.members.length})`)}
           </CardTitle>
-          <CardDescription>
-            Lưu nhiều người trong cùng gia đình — tích chọn nhiều người để lọc
-            chung 1 mâm cơm và biết chính xác nguyên liệu nào kỵ ai.
+          <CardDescription className="text-[var(--muted-foreground)]">
+            {t(
+              "Chọn người cùng ăn để đối chiếu nguyên liệu. Bấm vào tên để sửa tiêu chí của từng người.",
+              "Select who is eating to screen ingredients together. Click a name to edit that member's criteria."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
@@ -77,28 +166,31 @@ export function ConditionSelector() {
             {profile.members.map((member) => {
               const isActive = profile.activeMemberIds.includes(member.id);
               const isEditing = editingMember.id === member.id;
+              const shownName = displayMemberName(member);
               return (
                 <div
                   key={member.id}
                   className={cn(
-                    "inline-flex items-center rounded-full border text-xs transition-all",
+                    "inline-flex items-center rounded-md border text-xs transition-colors",
                     isEditing
-                      ? "border-neutral-900 bg-neutral-900 text-white"
-                      : "border-neutral-200 bg-white text-neutral-800"
+                      ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)]"
                   )}
                 >
                   <button
                     type="button"
+                    aria-pressed={isActive}
+                    aria-label={t(`Cùng ăn với ${member.name}`, `Include ${shownName} in meal check`)}
                     onClick={() => toggleActiveMember(member.id)}
                     className="pl-2.5 pr-1.5 py-1.5 cursor-pointer"
-                    title="Bật/tắt lọc chung bữa cho thành viên này"
+                    title={t("Bật/tắt lọc chung bữa cho thành viên này", "Toggle shared-meal screening for this member")}
                   >
                     <span
                       className={cn(
-                        "flex size-4 items-center justify-center rounded-full border",
+                        "flex size-4 items-center justify-center rounded-sm border",
                         isActive
-                          ? "border-emerald-500 bg-emerald-500 text-white"
-                          : "border-neutral-400"
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--surface)]"
+                          : "border-[var(--input)]"
                       )}
                     >
                       {isActive && <Check className="size-2.5 stroke-[3]" />}
@@ -107,18 +199,24 @@ export function ConditionSelector() {
 
                   <button
                     type="button"
-                    onClick={() => setEditingMemberId(member.id)}
+                    aria-pressed={isEditing}
+                    onClick={() => { setEditingMemberId(member.id); setCustomAllergy(""); setAllergyError(""); }}
                     className="pr-3 py-1.5 font-semibold cursor-pointer"
                   >
-                    {member.name}
+                    {shownName}
                   </button>
 
-                  {profile.members.length > 1 && (
+                  {profile.members.length > 1 && member.id !== "self" && (
                     <button
                       type="button"
-                      onClick={() => removeFamilyMember(member.id)}
-                      className="pr-2.5 opacity-60 hover:opacity-100 cursor-pointer"
-                      aria-label={`Xóa ${member.name}`}
+                      onClick={() => {
+                        if (window.confirm(t(
+                          `Xóa ${member.name} và mọi bữa ăn đã ghi của người này?`,
+                          `Remove ${shownName} and all meal logs recorded for them?`
+                        ))) removeFamilyMember(member.id);
+                      }}
+                      className="pr-2.5 opacity-70 hover:opacity-100 cursor-pointer"
+                      aria-label={t(`Xóa ${member.name}`, `Remove ${shownName}`)}
                     >
                       <Trash2 className="size-3" />
                     </button>
@@ -134,17 +232,18 @@ export function ConditionSelector() {
                 (m) => m.name.toLowerCase() === preset.name.toLowerCase()
               );
               if (exists) return null;
+              const shownPreset = displayPresetName(preset.name);
               return (
                 <button
                   key={preset.name}
                   type="button"
                   onClick={() => {
                     addFamilyMember(preset);
-                    toast.success(`Đã thêm "${preset.name}".`);
+                    toast.success(t(`Đã thêm "${preset.name}".`, `Added "${shownPreset}".`));
                   }}
-                  className="rounded-full border border-neutral-200 bg-neutral-50 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 cursor-pointer"
+                  className="rounded-md border border-[var(--border)] bg-[var(--muted)] px-3 py-1.5 text-xs font-medium text-[var(--foreground)] hover:bg-[var(--accent)] cursor-pointer"
                 >
-                  + {preset.name}
+                  + {shownPreset}
                 </button>
               );
             })}
@@ -154,20 +253,21 @@ export function ConditionSelector() {
               className="flex items-center gap-2 ml-auto"
             >
               <Input
-                value={newMemberName}
+                aria-label={t("Tên thành viên", "Member name")} maxLength={60}
+                  value={newMemberName}
                 onChange={(e) => setNewMemberName(e.target.value)}
-                placeholder="Thêm thành viên..."
-                className="h-8 w-40 rounded-full text-xs"
+                placeholder={t("Thêm thành viên...", "Add member...")}
+                className="h-8 w-40 rounded-md text-xs"
               />
               <Button
                 type="submit"
                 size="sm"
                 variant="outline"
                 disabled={!newMemberName.trim()}
-                className="h-8 rounded-full text-xs"
+                className="h-8 rounded-md text-xs"
               >
                 <Plus className="size-3.5" />
-                Thêm
+                {t("Thêm", "Add")}
               </Button>
             </form>
           </div>
@@ -175,14 +275,16 @@ export function ConditionSelector() {
       </Card>
 
       {/* 1. Chronic Conditions */}
-      <Card>
+      <Card className="rounded-lg border-[var(--border)] bg-[var(--surface)] shadow-none">
         <CardHeader>
-          <CardTitle className="text-lg font-bold">
-            Bệnh nền của {editingMember.name}
+          <CardTitle className="text-lg font-semibold text-[var(--foreground)]">
+            {t(`Bệnh nền của ${editingMember.name}`, `Conditions for ${editingName}`)}
           </CardTitle>
-          <CardDescription>
-            Chọn nhiều bệnh đồng thời — hệ thống tự tổng hợp mức chặn nghiêm
-            ngặt nhất cho từng nguyên liệu.
+          <CardDescription className="text-[var(--muted-foreground)]">
+            {t(
+              "Chọn nhiều bệnh đồng thời — hệ thống tự tổng hợp mức chặn nghiêm ngặt nhất cho từng nguyên liệu.",
+              "Select multiple conditions — the strictest safety rule is automatically applied to each ingredient."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -193,27 +295,30 @@ export function ConditionSelector() {
                 <button
                   key={cond.id}
                   type="button"
-                  onClick={() => toggleCondition(cond.id)}
+                  aria-pressed={selected}
+                    onClick={() => toggleCondition(cond.id)}
                   className={cn(
-                    "flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-all cursor-pointer",
+                    "flex flex-col items-start gap-1.5 rounded-md border p-4 text-left transition-colors cursor-pointer",
                     selected
-                      ? "border-neutral-900 bg-neutral-900 text-white"
-                      : "border-neutral-200 bg-white text-neutral-900 hover:border-neutral-300 hover:bg-neutral-50"
+                      ? "border-[var(--foreground)] bg-[var(--foreground)] text-[var(--surface)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--muted)]"
                   )}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold text-sm">{cond.name}</h3>
-                      <p className="text-[11px] text-neutral-400">
-                        {cond.englishName}
-                      </p>
+                      <h3 className="font-semibold text-sm">{locale === "en" ? cond.englishName : cond.name}</h3>
+                      {locale !== "en" && (
+                        <p className={cn("text-xs", selected ? "text-[var(--surface)]/75" : "text-[var(--muted-foreground)]")}>
+                          {cond.englishName}
+                        </p>
+                      )}
                     </div>
                     <div
                       className={cn(
-                        "flex size-5 items-center justify-center rounded-full border",
+                        "flex size-5 items-center justify-center rounded-sm border",
                         selected
-                          ? "border-white bg-white text-neutral-900"
-                          : "border-neutral-300 bg-white"
+                          ? "border-[var(--surface)] bg-[var(--surface)] text-[var(--foreground)]"
+                          : "border-[var(--input)] bg-[var(--surface)]"
                       )}
                     >
                       {selected && <Check className="size-3 stroke-[3]" />}
@@ -222,10 +327,10 @@ export function ConditionSelector() {
                   <p
                     className={cn(
                       "text-xs leading-relaxed",
-                      selected ? "text-neutral-300" : "text-neutral-500"
+                      selected ? "text-[var(--surface)]/85" : "text-[var(--muted-foreground)]"
                     )}
                   >
-                    {cond.summary}
+                    {td(cond.summary)}
                   </p>
                 </button>
               );
@@ -235,14 +340,16 @@ export function ConditionSelector() {
       </Card>
 
       {/* 2. Prescription Medications */}
-      <Card>
+      <Card className="rounded-lg border-[var(--border)] bg-[var(--surface)] shadow-none">
         <CardHeader>
-          <CardTitle className="text-lg font-bold">
-            Thuốc kê đơn của {editingMember.name}
+          <CardTitle className="text-lg font-semibold text-[var(--foreground)]">
+            {t(`Thuốc kê đơn của ${editingMember.name}`, `Prescription medications for ${editingName}`)}
           </CardTitle>
-          <CardDescription>
-            Phát hiện các thực phẩm kỵ thuốc đang điều trị hằng ngày (trích dẫn
-            FDA, AHA, KDIGO).
+          <CardDescription className="text-[var(--muted-foreground)]">
+            {t(
+              "Phát hiện các thực phẩm kỵ thuốc đang điều trị hằng ngày (trích dẫn FDA, AHA, KDIGO).",
+              "Flags food–drug interactions for daily medications (citing FDA, AHA, KDIGO)."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -253,34 +360,35 @@ export function ConditionSelector() {
                 <button
                   key={med.id}
                   type="button"
-                  onClick={() => toggleMedication(med.id)}
+                  aria-pressed={selected}
+                    onClick={() => toggleMedication(med.id)}
                   className={cn(
-                    "flex flex-col items-start gap-1.5 rounded-xl border p-4 text-left transition-all cursor-pointer",
+                    "flex flex-col items-start gap-1.5 rounded-md border p-4 text-left transition-colors cursor-pointer",
                     selected
-                      ? "border-indigo-600 bg-indigo-50/70 text-indigo-950"
-                      : "border-neutral-200 bg-white text-neutral-900 hover:border-neutral-300 hover:bg-neutral-50"
+                      ? "border-[var(--primary)] bg-[var(--accent)] text-[var(--foreground)]"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--muted)]"
                   )}
                 >
                   <div className="flex w-full items-center justify-between gap-2">
                     <div>
-                      <h3 className="font-semibold text-sm">{med.name}</h3>
-                      <p className="text-[11px] text-neutral-500">
+                      <h3 className="font-semibold text-sm">{td(med.name)}</h3>
+                      <p className="text-xs text-[var(--muted-foreground)]">
                         {med.examples}
                       </p>
                     </div>
                     <div
                       className={cn(
-                        "flex size-5 items-center justify-center rounded-full border",
+                        "flex size-5 items-center justify-center rounded-sm border",
                         selected
-                          ? "border-indigo-600 bg-indigo-600 text-white"
-                          : "border-neutral-300 bg-white"
+                          ? "border-[var(--primary)] bg-[var(--primary)] text-[var(--surface)]"
+                          : "border-[var(--input)] bg-[var(--surface)]"
                       )}
                     >
                       {selected && <Check className="size-3 stroke-[3]" />}
                     </div>
                   </div>
-                  <p className="text-xs text-neutral-600 leading-relaxed">
-                    {med.summary}
+                  <p className="text-xs text-[var(--muted-foreground)] leading-relaxed">
+                    {td(med.summary)}
                   </p>
                 </button>
               );
@@ -290,52 +398,83 @@ export function ConditionSelector() {
       </Card>
 
       {/* 3. Custom Allergies */}
-      <Card>
+      <Card className="rounded-lg border-[var(--border)] bg-[var(--surface)] shadow-none">
         <CardHeader>
-          <CardTitle className="text-lg font-bold">
-            Dị ứng thực phẩm của {editingMember.name}
+          <CardTitle className="text-lg font-semibold text-[var(--foreground)]">
+            {t(`Dị ứng thực phẩm của ${editingMember.name}`, `Food allergies for ${editingName}`)}
           </CardTitle>
-          <CardDescription>
-            Mọi nguyên liệu trùng khớp sẽ bị chặn tuyệt đối và loại khỏi giỏ đi
-            chợ.
+          <CardDescription className="text-[var(--muted-foreground)]">
+            {t(
+              "Ứng dụng so khớp tên nguyên liệu và có thể bỏ sót dị nguyên. Luôn kiểm tra nhãn gốc và nguy cơ nhiễm chéo.",
+              "The app matches ingredient names and can miss allergens. Always check the original label and cross-contact warnings."
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={handleAddCustomAllergy} className="flex gap-2">
-            <Input
-              value={customAllergy}
-              onChange={(e) => setCustomAllergy(e.target.value)}
-              placeholder="Nhập tên dị nguyên (VD: đậu phộng, tôm, sữa bò, mè...)"
-            />
-            <Button type="submit" disabled={!customAllergy.trim()}>
-              <Plus className="size-4" />
-              Thêm
-            </Button>
-          </form>
+          <div className="space-y-1.5">
+            <form onSubmit={handleAddCustomAllergy} className="flex gap-2">
+              <Input
+                aria-label={t("Dị ứng thực phẩm", "Food allergy")}
+                aria-invalid={Boolean(localizedAllergyError)}
+                aria-describedby={localizedAllergyError ? "custom-allergy-error" : undefined}
+                maxLength={120}
+                value={customAllergy}
+                onChange={(e) => {
+                  setCustomAllergy(e.target.value);
+                  if (allergyError) setAllergyError("");
+                }}
+                placeholder={t(
+                  "Nhập tên dị nguyên (VD: đậu phộng, tôm, sữa bò, mè...)",
+                  "Enter an allergen (e.g., peanuts, shrimp, milk, sesame...)"
+                )}
+                className="rounded-md"
+              />
+              <Button
+                type="submit"
+                disabled={!customAllergy.trim()}
+                className="rounded-md bg-[var(--primary)] text-[var(--surface)] hover:bg-[var(--primary-hover)]"
+              >
+                <Plus className="size-4" />
+                {t("Thêm", "Add")}
+              </Button>
+            </form>
+            {localizedAllergyError && (
+              <p
+                id="custom-allergy-error"
+                role="alert"
+                className="text-xs font-medium text-[var(--blocked)]"
+              >
+                {localizedAllergyError}
+              </p>
+            )}
+          </div>
 
           {editingMember.allergies.length > 0 && (
             <div className="flex flex-wrap gap-2">
-              {editingMember.allergies.map((allergy) => (
-                <span
-                  key={allergy}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-xs font-medium text-red-700 ring-1 ring-inset ring-red-200/80"
-                >
-                  {allergy}
-                  <button
-                    type="button"
-                    onClick={() => removeAllergy(allergy)}
-                    className="hover:text-red-900 cursor-pointer"
-                    aria-label={`Xóa dị ứng ${allergy}`}
+              {editingMember.allergies.map((allergy) => {
+                const shownAllergy = displayAllergy(allergy);
+                return (
+                  <span
+                    key={allergy}
+                    className="inline-flex items-center gap-1.5 rounded-md border border-[var(--blocked)]/30 bg-[var(--blocked-bg)] px-3 py-1 text-xs font-medium text-[var(--blocked)]"
                   >
-                    <X className="size-3" />
-                  </button>
-                </span>
-              ))}
+                    {shownAllergy}
+                    <button
+                      type="button"
+                      onClick={() => removeAllergy(allergy)}
+                      className="hover:opacity-75 cursor-pointer"
+                      aria-label={t(`Xóa dị ứng ${allergy}`, `Remove allergy ${shownAllergy}`)}
+                    >
+                      <X className="size-3" />
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           )}
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-neutral-400">Thêm nhanh:</span>
+            <span className="text-[var(--muted-foreground)]">{t("Thêm nhanh:", "Quick add:")}</span>
             {COMMON_ALLERGIES.map((item) => {
               const added = editingMember.allergies.some(
                 (a) => a.toLowerCase() === item.toLowerCase()
@@ -345,15 +484,18 @@ export function ConditionSelector() {
                   key={item}
                   type="button"
                   disabled={added}
-                  onClick={() => addAllergy(item)}
+                  onClick={() => {
+                    setAllergyError("");
+                    addAllergy(item);
+                  }}
                   className={cn(
-                    "rounded-full border px-3 py-1 text-xs transition-colors cursor-pointer",
+                    "rounded-md border px-3 py-1 text-xs transition-colors cursor-pointer",
                     added
-                      ? "border-neutral-100 bg-neutral-50 text-neutral-300 cursor-default"
-                      : "border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50"
+                      ? "border-[var(--border)] bg-[var(--muted)] text-[var(--muted-foreground)] opacity-60 cursor-default"
+                      : "border-[var(--border)] bg-[var(--surface)] text-[var(--foreground)] hover:bg-[var(--muted)]"
                   )}
                 >
-                  + {item}
+                  + {displayAllergy(item)}
                 </button>
               );
             })}

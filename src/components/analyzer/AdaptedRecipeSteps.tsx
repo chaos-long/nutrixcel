@@ -5,6 +5,9 @@ import Link from "next/link";
 import { ScanBarcode, Split } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { useLocale } from "@/lib/i18n/locale";
+import { getIngredientDisplayName, getSubstituteDisplayName } from "@/lib/i18n/presentation";
+import { getBilingualText, translateDomainText } from "@/lib/i18n/text";
 import type {
   AdaptedRecipeStep,
   AuditedIngredient,
@@ -28,6 +31,7 @@ export function AdaptedRecipeSteps({
   familySplitGuide,
   itemType = "cooked_dish",
 }: AdaptedRecipeStepsProps) {
+  const { locale, t } = useLocale();
   const [completedSteps, setCompletedSteps] = React.useState<Set<number>>(
     () => new Set()
   );
@@ -56,19 +60,20 @@ export function AdaptedRecipeSteps({
         <div className="space-y-1">
           <h3 className="text-sm font-bold text-neutral-900">
             {itemType === "beverage_packaged"
-              ? "Sản phẩm đóng gói — Không cần bước nấu"
-              : "Thực phẩm dùng trực tiếp"}
+              ? t("Sản phẩm đóng gói — Không cần bước nấu", "Packaged product — No cooking steps")
+              : t("Thực phẩm dùng trực tiếp", "Ready-to-eat item")}
           </h3>
           <p className="text-xs text-neutral-600 leading-relaxed">
-            Thành phần phía trên được đối chiếu theo công thức thương mại phổ
-            biến. Để kiểm tra chính xác phụ gia INS/E-number và định lượng đường,
-            natri in trên lon/hộp thực tế bạn đang cầm, hãy dùng công cụ Soi nhãn.
+            {t(
+              "Thành phần phía trên được đối chiếu theo công thức thương mại phổ biến. Để kiểm tra chính xác phụ gia INS/E-number và định lượng đường, natri in trên lon/hộp thực tế bạn đang cầm, hãy dùng công cụ Soi nhãn.",
+              "Ingredients above reflect a common commercial formula. To verify exact INS/E-number additives, sugar, and sodium on the package in your hand, use the label scanner."
+            )}
           </p>
         </div>
         <Button asChild variant="outline" size="sm" className="rounded-full">
           <Link href="/scanner">
             <ScanBarcode className="size-3.5" />
-            Mở Soi nhãn &amp; Mã vạch
+            {t("Mở Soi nhãn & Mã vạch", "Open Label & Barcode Scanner")}
           </Link>
         </Button>
       </div>
@@ -79,10 +84,13 @@ export function AdaptedRecipeSteps({
     <div className="space-y-4">
       <div className="flex items-baseline justify-between">
         <h3 className="text-base font-bold text-neutral-900">
-          Hướng dẫn nấu đã điều chỉnh
+          {t("Hướng dẫn nấu đã điều chỉnh", "Adapted cooking steps")}
         </h3>
         <span className="text-xs tabular-nums text-neutral-400">
-          Hoàn thành {completedSteps.size}/{steps.length} bước
+          {t(
+            `Hoàn thành ${completedSteps.size}/${steps.length} bước`,
+            `${completedSteps.size}/${steps.length} steps done`
+          )}
         </span>
       </div>
 
@@ -91,10 +99,11 @@ export function AdaptedRecipeSteps({
         <div className="rounded-2xl border border-emerald-200/80 bg-emerald-50/60 p-4 space-y-1">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800">
             <Split className="size-3.5" />
-            Mẹo nấu 1 mâm cho cả nhà — {familySplitGuide.headline}
+            {t("Mẹo nấu 1 mâm cho cả nhà — ", "Family split-cooking tip — ")}
+            {translateDomainText(familySplitGuide.headline, locale)}
           </div>
           <p className="text-xs text-neutral-700 leading-relaxed">
-            {familySplitGuide.instructions}
+            {translateDomainText(familySplitGuide.instructions, locale)}
           </p>
         </div>
       )}
@@ -117,7 +126,10 @@ export function AdaptedRecipeSteps({
               {isSplitPoint && (
                 <div className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-emerald-100/80 px-3 py-1 text-[11px] font-semibold text-emerald-800">
                   <Split className="size-3" />
-                  Điểm tách nồi: Múc riêng phần người bệnh trước bước này
+                  {t(
+                    "Điểm tách nồi: Múc riêng phần người bệnh trước bước này",
+                    "Split point: Set aside the sensitive portion before this step"
+                  )}
                 </div>
               )}
 
@@ -126,7 +138,7 @@ export function AdaptedRecipeSteps({
                   checked={isDone}
                   onCheckedChange={() => toggleStep(step.stepNumber)}
                   className="mt-0.5"
-                  aria-label={`Hoàn thành bước ${step.stepNumber}`}
+                  aria-label={t(`Hoàn thành bước ${step.stepNumber}`, `Complete step ${step.stepNumber}`)}
                 />
                 <div className="flex-1 space-y-2">
                   <div className="flex items-center gap-2">
@@ -141,7 +153,7 @@ export function AdaptedRecipeSteps({
                           : "text-neutral-900"
                       )}
                     >
-                      {step.title}
+                      {getBilingualText(step.title, step.titleEn, locale)}
                     </h4>
                   </div>
 
@@ -151,7 +163,7 @@ export function AdaptedRecipeSteps({
                       isDone ? "text-neutral-400" : "text-neutral-600"
                     )}
                   >
-                    {step.instruction}
+                    {getBilingualText(step.instruction, step.instructionEn, locale)}
                   </p>
 
                   {step.adaptations.length > 0 && (
@@ -178,13 +190,19 @@ export function AdaptedRecipeSteps({
                             {usingSub && ing.recommendedSubstitute ? (
                               <>
                                 <span className="font-semibold">
-                                  Đã thay {ing.name} →{" "}
-                                  {ing.recommendedSubstitute.name}:
+                                  {t(
+                                    `Đã thay ${ing.name} → ${ing.recommendedSubstitute.name}:`,
+                                    `Swapped ${getIngredientDisplayName(ing, "en")} → ${getSubstituteDisplayName(ing.recommendedSubstitute, "en")}:`
+                                  )}
                                 </span>{" "}
-                                {ing.recommendedSubstitute.cookingTip}
+                                {getBilingualText(
+                                  ing.recommendedSubstitute.cookingTip,
+                                  ing.recommendedSubstitute.cookingTipEn,
+                                  locale
+                                )}
                               </>
                             ) : (
-                              adapt.note
+                              translateDomainText(adapt.note, locale)
                             )}
                           </div>
                         );

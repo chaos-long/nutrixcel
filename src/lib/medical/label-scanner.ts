@@ -1,6 +1,7 @@
 import { normalizeVietnamese } from "@/lib/utils";
 import { ADDITIVE_RULES } from "./additives";
 import { CITATIONS, CONDITIONS_MAP, MEDICAL_DISCLAIMER } from "./conditions";
+import { hasActiveHealthCriteria } from "./criteria";
 import { auditSingleIngredient, matchesBoundaryKeyword } from "./guardrail-engine";
 import { MEDICATIONS_MAP } from "./medications";
 import type {
@@ -40,7 +41,7 @@ export interface TrafficLightMetric {
 export interface LabelAuditResult {
   productName: string;
   parsedTokens: string[];
-  verdict: "avoid" | "caution" | "safe";
+  verdict: "avoid" | "caution" | "safe" | "insufficient_data";
   verdictHeadline: string;
   verdictSummary: string;
   findings: LabelFinding[];
@@ -48,23 +49,59 @@ export interface LabelAuditResult {
   disclaimer: string;
 }
 
-function splitLabelTokens(rawText: string): string[] {
-  // Preserve tokens inside parentheses too (e.g. "(INS 451i, E627)" -> "INS 451i", "E627")
-  const cleaned = rawText
-    .replace(/[()[\]]/g, ",")
-    .replace(/[;\n•·]/g, ",");
-  return cleaned
-    .split(",")
-    .map((s) => s.trim())
-    .filter((s) => s.length >= 2);
-}
+// Retain the printed wording for display and screen only the affirmative
+// portion of an ingredient ("sữa không đường" -> "sữa").
+function splitLabelTokens(rawText: string) {
+  const mentions: { token: string; ingredient: string }[] = [];
+  const fragments = rawText.normalize("NFC")
+    .replace(/[.!?]\s+/gu, ",")
+    .replace(/\s+(?:nhưng|nhung|tuy nhiên|tuy nhien|but)(?:\s+(?:có|co)(?!\s+(?:thể|the)))?\s+/giu, ",")
+    .replace(/\s+(?:và|va)\s+(?=(?:có|co|chứa|chua)\s)/giu, ",")
+    // An absence claim can name several additives inside parentheses.
+    .replace(/(?:^|[:,;\n•·|+])\s*(?:không|khong|without|no)\s+[^,;\n()[\]]*[(\[][^)\]]*[)\]]/giu, claim => {
+      const [prefix, detail] = claim.split(/[(\[]/);
+      if (/\b(?:chua|contains?|thanh phan)\b/.test(normalizeVietnamese(detail))) return claim;
+      if (/\bkhong (?:loai tru|dam bao|chac|chi)\b/.test(normalizeVietnamese(prefix))) return claim;
+      return prefix;
+    })
+    // Keep the parenthesised suffix of codes such as INS 451(i).
+    .split(/[,;\n•·|+\[\]]|\.\s+|\((?![ivx]{1,5}\))|(?<!\([ivx]{1,5})\)/iu);
 
-function isNegatedClaimToken(normToken: string): boolean {
-  return (
-    /^(khong|khong them|khong chua|khong dung|khong co|no added|no |without |free of )\b/.test(
-      normToken
-    ) || /\b(sugar free|salt free|fat free|khong duong|khong muoi)\b/.test(normToken)
-  );
+  // Split affirmative lists at written conjunctions or spaced slashes. Keep
+  // qualifiers with their whole clause so an excluded or possible ingredient
+  // cannot become an unqualified, independent mention.
+  const lists = fragments.flatMap(fragment => {
+    const norm = normalizeVietnamese(fragment);
+    if (/\b(?:khong|without|no|free|co the chua|may contain)\b/.test(norm)) return [fragment];
+    const parts = fragment.split(/\s+(?:và|va|\/)\s+/iu);
+    // Keep abbreviations, quantities and incomplete phrases together.
+    return parts.every(part => /[a-z]{2}/.test(normalizeVietnamese(part)))
+      ? parts
+      : [fragment];
+  });
+
+  for (const fragment of lists) {
+    const token = fragment.trim()
+      .replace(/^(?:thành phần(?: chính)?|thanh phan(?: chinh)?|nguyên liệu|nguyen lieu|ingredients?)\s*[:\-]?\s*/iu, "")
+      .replace(/^(?:và|va)\s+/iu, "")
+      .replace(/[.!?:]+$/u, "").trim();
+    const norm = normalizeVietnamese(token);
+    if (/^(?:(?:thong tin )?(?:nguyen lieu|thanh phan) )?(?:chua (?:xac dinh|cap nhat)|dang (?:bo sung|cap nhat))(?: (?:thanh phan|nguyen lieu))?$/.test(norm)) continue;
+    if (!norm || /^(?:n\/a|unknown|khong ro|chua co (?:thong tin|du lieu)|khong co thong tin|co the chua|may contain)$/.test(norm)) continue;
+    if (/^\d[\d ]*(?:g|kg|mg|ml|l|kcal)?$/.test(norm) && !/^(627|631|635)$/.test(token)) continue;
+
+    const words = token.replace(/\b(?:sugar|salt|fat|milk|dairy|nut|gluten)[ -]free\b/giu, "").trim().split(/\s+/);
+    const negation = words.findIndex(word => /^(khong|without|no)$/.test(normalizeVietnamese(word)));
+    const ambiguous = /\bkhong (?:loai tru|dam bao|chac|chi)\b/.test(norm);
+    const ingredient = negation >= 0 && !ambiguous
+      ? words.slice(0, negation).join(" ")
+      : words.join(" ");
+    if (/^free (?:of|from)\b/.test(norm) || ingredient.length < 2) continue;
+    if (!/[a-z]{2}/.test(normalizeVietnamese(ingredient)) &&
+        !/^(?:e[ -]?)?\d{3,}[ivx]*\b/i.test(ingredient)) continue;
+    mentions.push({ token, ingredient });
+  }
+  return mentions;
 }
 
 /**
@@ -90,13 +127,14 @@ export function auditPackagedLabel(params: {
     activeAllergies,
   } = params;
 
-  const parsedTokens = splitLabelTokens(ingredientsText);
+  const mentions = splitLabelTokens(ingredientsText);
+  const parsedTokens = mentions.map(({ token }) => token);
   const findings: LabelFinding[] = [];
   const seenFindingKeys = new Set<string>();
 
-  for (const token of parsedTokens) {
-    const normToken = normalizeVietnamese(token);
-    if (isNegatedClaimToken(normToken)) continue;
+  for (const { token, ingredient } of mentions) {
+    const normToken = normalizeVietnamese(ingredient)
+      .replace(/\b(?:e|ins)[ -]*(\d{3})i{0,3}\b/g, "e$1");
 
     // 1. Check E-number / INS / hidden-sugar / phosphate / purine additive rules
     for (const rule of ADDITIVE_RULES) {
@@ -140,13 +178,13 @@ export function auditPackagedLabel(params: {
     // 2. Also run through main deterministic condition + medication + allergy engine
     const pseudoIng: RawIngredient = {
       id: `lbl-${normToken}`,
-      name: token,
+      name: ingredient,
       amount: null,
       unit: "",
       displayQuantity: "",
       category: "other",
       role: "Thành phần bao bì",
-      purchaseQuery: token,
+      purchaseQuery: ingredient,
       riskTags: [],
     };
     const audited = auditSingleIngredient(
@@ -158,14 +196,7 @@ export function auditPackagedLabel(params: {
 
     for (const flag of audited.flags) {
       const dedupKey = `${flag.ruleId}-${normToken}`;
-      // Skip duplicating sugar/sodium if an additive rule already flagged this exact token for same condition
-      const alreadyAddressed = findings.some(
-        (f) =>
-          f.token === token &&
-          f.severity === flag.severity &&
-          f.sourceType === "additive"
-      );
-      if (alreadyAddressed || seenFindingKeys.has(dedupKey)) continue;
+      if (seenFindingKeys.has(dedupKey)) continue;
       seenFindingKeys.add(dedupKey);
 
       findings.push({
@@ -202,7 +233,7 @@ export function auditPackagedLabel(params: {
         level: na >= 600 ? "high" : na >= 120 ? "medium" : "low",
         note:
           na >= 600
-            ? "Rất mặn (>600mg/100g) — cần tránh với tăng huyết áp & suy thận"
+            ? "Natri ở mức cao theo ngưỡng tham khảo (≥ 600 mg/100 g)"
             : na >= 120
               ? "Mức trung bình"
               : "Ít natri",
@@ -216,7 +247,7 @@ export function auditPackagedLabel(params: {
         level: sug >= 15 ? "high" : sug >= 5 ? "medium" : "low",
         note:
           sug >= 15
-            ? "Nhiều đường (>15g/100g) — dễ tăng đường huyết nhanh"
+            ? "Đường ở mức cao theo ngưỡng tham khảo (≥ 15 g/100 g)"
             : sug >= 5
               ? "Mức trung bình"
               : "Ít đường",
@@ -230,7 +261,7 @@ export function auditPackagedLabel(params: {
         level: sf >= 5 ? "high" : sf >= 1.5 ? "medium" : "low",
         note:
           sf >= 5
-            ? "Cao chất béo bão hòa (>5g/100g)"
+            ? "Chất béo bão hòa ở mức cao theo ngưỡng tham khảo (≥ 5 g/100 g)"
             : sf >= 1.5
               ? "Mức trung bình"
               : "Ít mỡ bão hòa",
@@ -244,24 +275,30 @@ export function auditPackagedLabel(params: {
     (t) => t.level === "high"
   ).length;
 
+  const hasCriteria = hasActiveHealthCriteria({
+    conditions: activeConditions,
+    medications: activeMedications,
+    allergies: activeAllergies,
+  });
   let verdict: LabelAuditResult["verdict"] = "safe";
-  let verdictHeadline = "Không phát hiện phụ gia hay thành phần kỵ bệnh/thuốc";
+  let verdictHeadline = "Chưa tìm thấy cảnh báo trong phần nhãn đã đọc";
   let verdictSummary =
-    activeConditions.length === 0 &&
-    activeMedications.length === 0 &&
-    activeAllergies.length === 0
-      ? "Chưa bật bệnh nền hoặc thuốc kê đơn. Hãy chọn hồ sơ sức khỏe để quét phụ gia chính xác."
-      : "Bảng thành phần sạch với hồ sơ hiện tại. Bạn có thể cân nhắc sử dụng với khẩu phần hợp lý.";
+    "Kết quả chỉ dựa trên thành phần đã nhập và hồ sơ đang chọn. Hãy đối chiếu nhãn gốc, kể cả cảnh báo về dị ứng.";
 
-  if (blockedCount > 0) {
+  if (!hasCriteria || !parsedTokens.length) {
+    verdict = "insufficient_data";
+    verdictHeadline = "Chưa đủ dữ liệu để đối chiếu";
+    verdictSummary = !parsedTokens.length
+      ? "Cần danh sách thành phần trên bao bì. Thông tin về các chất không có trong sản phẩm chưa đủ để kiểm tra."
+      : "Hãy chọn ít nhất một bệnh nền, thuốc hoặc dị ứng cần kiểm tra.";
+  } else if (blockedCount > 0) {
     verdict = "avoid";
-    verdictHeadline = `Khuyên KHÔNG MUA — Phát hiện ${blockedCount} thành phần / phụ gia bị chặn`;
-    verdictSummary = `Bao bì chứa ${blockedCount} thành phần hoặc mã phụ gia (E-number / đường ẩn / kỵ thuốc) chống chỉ định với hồ sơ đang bật.`;
+    verdictHeadline = `Có ${blockedCount} cảnh báo cần tránh theo hồ sơ đã chọn`;
+    verdictSummary = "Kiểm tra các thành phần được đánh dấu trên nhãn gốc. Nếu chưa rõ, hãy trao đổi với chuyên gia y tế trước khi dùng.";
   } else if (cautionCount > 0 || highNutritionFlags > 0) {
     verdict = "caution";
-    verdictHeadline = `Cân nhắc kỹ — Có ${cautionCount + highNutritionFlags} điểm cần lưu ý`;
-    verdictSummary =
-      "Không có thành phần chặn tuyệt đối nhưng chứa phụ gia natri hoặc chỉ số trên 100g ở mức cao.";
+    verdictHeadline = `Có ${cautionCount + highNutritionFlags} điểm cần lưu ý`;
+    verdictSummary = "Xem lại thành phần được đánh dấu và các chỉ số dinh dưỡng trên 100 g.";
   }
 
   return {

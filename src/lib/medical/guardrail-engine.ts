@@ -1,5 +1,6 @@
 import { normalizeVietnamese } from "@/lib/utils";
 import { CITATIONS, CONDITIONS_MAP, MEDICAL_DISCLAIMER } from "./conditions";
+import { hasActiveHealthCriteria, isMeaningfulAllergy } from "./criteria";
 import {
   MEDICATION_INTERACTION_RULES,
   MEDICATIONS_MAP,
@@ -73,6 +74,66 @@ function isExcludedByPhrase(
   return excludeKeywords.some((ex) => matchesBoundaryKeyword(normalizedText, ex));
 }
 
+function matchesRuleKeyword(raw: string, normalized: string, keyword: string) {
+  if (!matchesBoundaryKeyword(normalized, keyword)) return false;
+  // The fermented tofu rule also lists "chao trang" and "chao mon".
+  // Those phrases must not match an explicitly accented cháo or chảo.
+  if (keyword.startsWith("chao ")) return matchesExactDiacriticKeyword(raw, "chao");
+  return true;
+}
+
+const ALLERGY_NAMES = [
+  ["mè", "vừng", "me den", "me trang", "hat me", "dau me", "sesame", "sesame oil", "sesame seeds"],
+  ["lúa mì", "bột mì", "wheat", "wheat flour"],
+  ["đậu phộng", "đậu phụng", "lạc", "peanut", "peanuts"],
+  ["sữa", "sua", "milk", "cow milk", "dairy"],
+  ["tôm", "tom", "shrimp", "prawn", "prawns"],
+  ["trứng", "egg", "eggs"],
+  ["cá", "fish"],
+];
+
+function matchesAllergy(text: string, normText: string, allergy: string) {
+  return allergy.split(/[/,()]+/).some(part => {
+    let raw = text.normalize("NFC");
+    let normalized = normText;
+    const name = part.trim().normalize("NFC").toLowerCase();
+    if (name.length < 2) return false;
+    const normName = normalizeVietnamese(name);
+    // Use an explicit context for accentless words that also name unrelated foods.
+    if (normName === "ca" && /\bca (loc|com|hoi|ngu|thu|ro phi|thac lac|basa|chep)\b/.test(normalized)) return true;
+    if (["dau phong", "dau phung", "lac"].includes(normName)) {
+      raw = raw.replace(/(?<!\p{L})lạc\s+tiên(?!\p{L})/giu, " ");
+      normalized = normalizeVietnamese(raw);
+    }
+    if (["lua mi", "bot mi"].includes(normName)) {
+      raw = raw.replace(/(?<!\p{L})bột\s+mì\s+chính(?!\p{L})/giu, " ");
+      normalized = normalizeVietnamese(raw);
+    }
+    if (normName === "tom") {
+      raw = raw.replace(/(?<!\p{L})t[oô]m\s+chay\s+(?:l[aà]m\s+)?(?:từ|tu)(?!\p{L})/giu, " ");
+      normalized = normalizeVietnamese(raw);
+    }
+    // Bare "trung" is ambiguous. The kind of egg supplies the missing context.
+    if (normName === "trung" && /\btrung (ga|vit|cut|ngong)\b/.test(normalized)) return true;
+    if (normName === "ga" || normName === "dui ga") {
+      const poultry = raw.normalize("NFC").replace(/(?<!\p{L})nấm\s+đùi\s+gà(?!\p{L})/giu, " ");
+      return matchesExactDiacriticKeyword(poultry, name) ||
+        (normName === "dui ga" && matchesBoundaryKeyword(normalized.replace(/\bnam dui ga\b/g, " "), name));
+    }
+    // Soy sheets can be sold under their product name without the bean name.
+    const variants = ["dau nanh", "dau tuong", "soy", "soya", "soybean", "soybeans"].includes(normName)
+      ? ["đậu nành", "đậu tương", "tàu hũ ky", "soy", "soya", "soybean", "soybeans"]
+      : normName === "sua bo"
+        ? ["sữa bò", "milk", "cow milk", "dairy"]
+        : ALLERGY_NAMES.find(group => group.includes(name) ||
+          (name.includes(" ") && group.some(alias => normalizeVietnamese(alias) === normName))) ?? [name];
+    return variants.some(variant =>
+      matchesExactDiacriticKeyword(raw, variant) ||
+      (variant.includes(" ") && matchesBoundaryKeyword(normalized, variant))
+    );
+  });
+}
+
 function evaluateRuleMatch(
   rule: Pick<
     ContraindicationRule | MedicationInteractionRule,
@@ -88,7 +149,7 @@ function evaluateRuleMatch(
   }
 
   const keywordMatched =
-    rule.keywords.some((kw) => matchesBoundaryKeyword(normalizedName, kw)) ||
+    rule.keywords.some((kw) => matchesRuleKeyword(rawCombinedName, normalizedName, kw)) ||
     (rule.exactDiacriticKeywords?.some((kw) =>
       matchesExactDiacriticKeyword(rawCombinedName, kw)
     ) ??
@@ -116,20 +177,8 @@ function isSubstituteSafeForProfile(
   const rawSub = `${substitute.name} ${substitute.purchaseQuery}`;
   const normSub = normalizeVietnamese(rawSub);
 
-  for (const allergy of activeAllergies) {
-    const tokens = allergy
-      .split(/[/,()]+/)
-      .map((t) => t.trim())
-      .filter((t) => t.length >= 2);
-    if (
-      tokens.some(
-        (tok) =>
-          matchesExactDiacriticKeyword(rawSub, tok) ||
-          (tok.includes(" ") && matchesBoundaryKeyword(normSub, tok))
-      )
-    ) {
-      return false;
-    }
+  if (activeAllergies.some(allergy => matchesAllergy(rawSub, normSub, allergy))) {
+    return false;
   }
 
   const blockedConditionRules = CONTRAINDICATION_RULES.filter(
@@ -144,7 +193,7 @@ function isSubstituteSafeForProfile(
   for (const rule of [...blockedConditionRules, ...blockedMedicationRules]) {
     if (isExcludedByPhrase(normSub, rule.excludeKeywords)) continue;
     const hitNorm = rule.keywords.some((kw) =>
-      matchesBoundaryKeyword(normSub, kw)
+      matchesRuleKeyword(rawSub, normSub, kw)
     );
     const hitExact =
       rule.exactDiacriticKeywords?.some((kw) =>
@@ -175,30 +224,19 @@ export function auditSingleIngredient(
   // 1. Custom personal allergies (always BLOCKED)
   for (const rawAllergy of activeAllergies) {
     const trimmed = rawAllergy.trim();
-    if (!trimmed) continue;
-    const allergyVariants = trimmed
-      .split(/[/,()]+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 2);
-
-    const matchedAllergy = allergyVariants.some(
-      (variant) =>
-        matchesExactDiacriticKeyword(rawCombinedName, variant) ||
-        (variant.includes(" ") && matchesBoundaryKeyword(normalizedName, variant))
-    );
-
-    if (matchedAllergy) {
+    if (!trimmed || !isMeaningfulAllergy(trimmed)) continue;
+    if (matchesAllergy(rawCombinedName, normalizedName, trimmed)) {
       flags.push({
         ruleId: `allergy-${normalizeVietnamese(trimmed)}`,
         flagType: "allergy",
         conditionId: "allergy",
         conditionName: `Dị ứng: ${trimmed}`,
         severity: "blocked",
-        title: `Chứa dị nguyên đã khai báo (${trimmed})`,
+        title: `Có thể chứa dị nguyên đã khai báo (${trimmed})`,
         mechanism:
-          "Nguyên liệu trùng khớp với thành phần dị ứng trong hồ sơ cá nhân của bạn, tiềm ẩn nguy cơ phản ứng quá mẫn hoặc sốc phản vệ.",
+          "Tên nguyên liệu trùng hoặc có liên quan đến một dị nguyên trong hồ sơ. Cần kiểm tra thành phần thực tế.",
         actionableAdvice:
-          "Loại bỏ tuyệt đối nguyên liệu này khỏi món ăn và kiểm tra kỹ nhãn gia vị.",
+          "Đối chiếu nhãn gốc và thông tin dị ứng. Nếu chưa xác minh được thành phần, hãy tránh dùng.",
         matchedBy: "allergy",
         citation: CITATIONS.allergy_standard,
       });
@@ -435,7 +473,7 @@ function buildFamilySplitGuide(
       canSplit: true,
       splitBeforeStepNumber: earliestSeasoningStep,
       headline: "Đổi nguyên liệu nền cho cả nồi, rồi tách riêng trước khi nêm đậm",
-      instructions: `Để không phải nấu 2 món riêng: thay ${coreNames.join(", ")} bằng lựa chọn an toàn cho cả nhà cùng ăn lành mạnh hơn, sau đó múc riêng phần cho ${targetPersonLabel} trước khi thêm ${holdBackNames.join(", ")}.`,
+      instructions: `Để không phải nấu 2 món riêng: thay ${coreNames.join(", ")} bằng nguyên liệu đã đối chiếu với hồ sơ cả nhà, sau đó múc riêng phần cho ${targetPersonLabel} trước khi thêm ${holdBackNames.join(", ")}.`,
       holdBackIngredients: holdBackNames,
       replaceForWholePot: coreNames,
     };
@@ -445,7 +483,7 @@ function buildFamilySplitGuide(
     canSplit: false,
     splitBeforeStepNumber: 1,
     headline: "Nên thay nguyên liệu chính ngay từ bước sơ chế",
-    instructions: `Nguyên liệu chính (${coreNames.join(", ")}) không phù hợp cho ${targetPersonLabel}. Nên bật nguyên liệu thay thế ở bảng trên để cả nhà dùng chung an toàn ngay từ Bước 1.`,
+    instructions: `Nguyên liệu chính (${coreNames.join(", ")}) không phù hợp cho ${targetPersonLabel}. Kiểm tra nguyên liệu thay thế trước khi nấu chung cho cả nhà.`,
     holdBackIngredients: [],
     replaceForWholePot: coreNames,
   };
@@ -506,11 +544,20 @@ export function runMedicalGuardrail(params: {
                 flag.conditionId as MedicationId
               );
             }
-            // Allergy match
-            const normFlagAllergy = normalizeVietnamese(flag.conditionName);
-            return member.allergies.some((al) =>
-              normFlagAllergy.includes(normalizeVietnamese(al))
-            );
+            // Allergy match: exact trimmed NFC-lowercase match on meaningful entries
+            // to prevent "/", punctuation, or substring false attribution across members.
+            const flagAllergy = flag.conditionName
+              .replace(/^Dị ứng:\s*/u, "")
+              .trim()
+              .normalize("NFC")
+              .toLowerCase();
+            return member.allergies.some((al) => {
+              const trimmed = al.trim();
+              return (
+                isMeaningfulAllergy(trimmed) &&
+                trimmed.normalize("NFC").toLowerCase() === flagAllergy
+              );
+            });
           })
           .map((m) => m.name);
 
@@ -535,10 +582,11 @@ export function runMedicalGuardrail(params: {
     i.flags.some((f) => f.flagType === "medication")
   );
 
-  const hasAnyProtection =
-    activeConditions.length > 0 ||
-    activeMedications.length > 0 ||
-    activeAllergies.length > 0;
+  const hasAnyProtection = hasActiveHealthCriteria({
+    conditions: activeConditions,
+    medications: activeMedications,
+    allergies: activeAllergies,
+  });
 
   const itemType = decomposition.itemType ?? "cooked_dish";
   const isBeverageOrPackaged =
@@ -552,10 +600,12 @@ export function runMedicalGuardrail(params: {
         : "món này";
 
   let verdict: DishVerdict = "safe";
-  let verdictHeadline = `Phù hợp để ${actionVerb} theo hồ sơ hiện tại`;
+  let verdictHeadline = hasAnyProtection
+    ? "Chưa tìm thấy cảnh báo trong danh sách nguyên liệu"
+    : "Chưa chọn tiêu chí đối chiếu";
   let verdictSummary = !hasAnyProtection
     ? "Chưa chọn bệnh nền, thuốc kê đơn hoặc dị ứng. Bật các mục ở thanh trên để áp dụng bộ lọc."
-    : "Không phát hiện thành phần chống chỉ định hay tương tác thuốc với hồ sơ đã chọn.";
+    : "Kết quả phụ thuộc vào danh sách nguyên liệu và hồ sơ đã chọn. Hãy kiểm tra lại thành phần thực tế và thông tin dị ứng.";
 
   if (blocked >= 2 || (blocked >= 1 && (caution >= 2 || hasMedInteraction))) {
     verdict = "high_risk";
@@ -574,12 +624,12 @@ export function runMedicalGuardrail(params: {
         : `Cần bỏ hoặc thay thế ${blocked} nguyên liệu`;
     verdictSummary =
       itemType === "beverage_packaged"
-        ? `Sản phẩm đóng gói chứa ${blocked} thành phần không phù hợp với bệnh nền hiện tại; hãy chọn phiên bản không đường/ít natri hoặc đồ uống thay thế an toàn hơn.`
+        ? `Có ${blocked} thành phần bị đánh dấu theo hồ sơ đã chọn. Hãy đối chiếu nhãn gốc trước khi chọn sản phẩm khác.`
         : `Bạn vẫn có thể ${actionVerb} ${itemNoun} bằng cách loại bỏ hoặc bật nguyên liệu thay thế cho ${blocked} mục bị chặn bên dưới.`;
   } else if (caution >= 1) {
     verdict = "needs_modification";
-    verdictHeadline = `Có thể ${actionVerb} — Lưu ý giảm lượng ${caution} thành phần`;
-    verdictSummary = `Không có thành phần chống chỉ định tuyệt đối; cần kiểm soát khẩu phần ở ${caution} mục đánh dấu vàng.`;
+    verdictHeadline = `Có ${caution} thành phần cần lưu ý`;
+    verdictSummary = `Xem hướng dẫn cho ${caution} thành phần được đánh dấu và đối chiếu với khẩu phần thực tế.`;
   }
 
   const adaptedSteps = buildAdaptedSteps(decomposition, audited);
@@ -611,11 +661,13 @@ export function runMedicalGuardrail(params: {
 
   return {
     dishName: decomposition.dishName,
+    ...(decomposition.dishNameEn ? { dishNameEn: decomposition.dishNameEn } : {}),
     itemType,
     servings: decomposition.servings,
     prepTimeMinutes: decomposition.prepTimeMinutes,
     cookTimeMinutes: decomposition.cookTimeMinutes,
     summary: decomposition.summary,
+    ...(decomposition.summaryEn ? { summaryEn: decomposition.summaryEn } : {}),
     sourceMode,
     providerLabel,
     activeConditions,

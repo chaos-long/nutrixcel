@@ -34,14 +34,7 @@ jobs:
         run: npm test
 
       - name: Build static export for GitHub Pages
-        env:
-          NEXT_STATIC_EXPORT: "true"
-          NEXT_PUBLIC_STATIC_EXPORT: "true"
-          NEXT_PUBLIC_BASE_PATH: "/nutrixcel"
-        run: |
-          rm -rf src/app/api
-          npm run build
-          touch out/.nojekyll
+        run: npm run build:static
 
       - name: Setup Pages
         uses: actions/configure-pages@v5

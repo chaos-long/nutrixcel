@@ -3,14 +3,14 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const alertVariants = cva(
-  "relative w-full rounded-xl border p-4 text-sm [&>svg]:size-4 [&>svg]:shrink-0 flex gap-3 items-start",
+  "relative w-full rounded-md border border-l-[3px] p-4 text-sm [&>svg]:size-4 [&>svg]:shrink-0 flex gap-3 items-start",
   {
     variants: {
       variant: {
-        default: "border-neutral-200 bg-neutral-50 text-neutral-800",
-        blocked: "border-red-200 bg-red-50/70 text-red-950 [&>svg]:text-red-600",
-        caution: "border-amber-200 bg-amber-50/70 text-amber-950 [&>svg]:text-amber-600",
-        safe: "border-emerald-200 bg-emerald-50/70 text-emerald-950 [&>svg]:text-emerald-600",
+        default: "border-border border-l-foreground bg-surface text-foreground",
+        blocked: "border-blocked/25 border-l-blocked bg-blocked-bg text-foreground [&>svg]:text-blocked",
+        caution: "border-caution/25 border-l-caution bg-caution-bg text-foreground [&>svg]:text-caution",
+        safe: "border-border border-l-neutral bg-muted text-foreground [&>svg]:text-neutral",
       },
     },
     defaultVariants: {

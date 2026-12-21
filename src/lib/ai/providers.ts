@@ -10,7 +10,7 @@ import {
 } from "./prompts";
 import { RawDishDecompositionSchema } from "./schemas";
 import type { RawDishDecomposition } from "@/lib/medical/types";
-import { normalizeVietnamese } from "@/lib/utils";
+import { ApiError, upstreamJson } from "@/lib/server/api";
 
 export class OfflineDemoUnmatchedError extends Error {
   readonly code = "OFFLINE_DEMO_UNMATCHED" as const;
@@ -24,7 +24,7 @@ export class OfflineDemoUnmatchedError extends Error {
     looksLikePackagedProduct: boolean;
   }) {
     super(
-      `Chế độ Demo Offline hiện chưa có công thức chuẩn cho "${params.dishName}". Hệ thống không tự bịa nguyên liệu để đảm bảo an toàn y khoa — hãy bật Live AI (Gemini miễn phí) hoặc chuyển sang Soi nhãn.`
+      "Chưa có công thức khớp chính xác trong kho mẫu. Hãy chọn món mẫu hoặc nhập thành phần trực tiếp."
     );
     this.name = "OfflineDemoUnmatchedError";
     this.dishName = params.dishName;
@@ -36,24 +36,21 @@ export class OfflineDemoUnmatchedError extends Error {
 export class NonFoodInputError extends Error {
   readonly code = "NON_FOOD_INPUT" as const;
   readonly dishName: string;
+  readonly rejectionReasonEn?: string;
 
-  constructor(dishName: string, reason?: string) {
-    super(
-      reason?.trim() ||
-        `"${dishName}" không phải món ăn hay đồ uống hợp lệ. Vui lòng nhập tên món nấu hoặc đồ uống cụ thể.`
-    );
+  constructor(
+    dishName: string,
+    rejectionReason?: string,
+    rejectionReasonEn?: string
+  ) {
+    super(rejectionReason || "Đầu vào không phải món ăn hay đồ uống hợp lệ.");
     this.name = "NonFoodInputError";
     this.dishName = dishName;
+    this.rejectionReasonEn = rejectionReasonEn;
   }
 }
 
 export type AiProviderId = "gemini" | "openai" | "openrouter" | "demo";
-
-export interface CustomAiCredentials {
-  provider?: AiProviderId;
-  apiKey?: string;
-  model?: string;
-}
 
 export interface ServerAiStatus {
   configuredProvider: AiProviderId;
@@ -62,65 +59,11 @@ export interface ServerAiStatus {
 }
 
 export const DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite";
-const FALLBACK_GEMINI_MODEL = "gemini-3.5-flash";
-
-// Server-side in-memory LRU cache to make repeated dish lookups near-instant across warm instances.
-const MAX_CACHE_ENTRIES = 120;
-const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
-interface CachedDecompositionEntry {
-  decomposition: RawDishDecomposition;
-  providerLabel: string;
-  createdAt: number;
-}
-const decompositionCache = new Map<string, CachedDecompositionEntry>();
-
-export function clearDecompositionCacheForTest(): void {
-  decompositionCache.clear();
-}
-
-function getCacheKey(params: {
-  provider: AiProviderId;
-  model: string;
-  dishName: string;
-  servings: number;
-  extraNotes?: string;
-}): string {
-  return [
-    params.provider,
-    params.model.toLowerCase(),
-    normalizeVietnamese(params.dishName),
-    String(params.servings),
-    normalizeVietnamese(params.extraNotes ?? ""),
-  ].join("|");
-}
-
-function readFromCache(key: string): CachedDecompositionEntry | null {
-  const hit = decompositionCache.get(key);
-  if (!hit) return null;
-  if (Date.now() - hit.createdAt > CACHE_TTL_MS) {
-    decompositionCache.delete(key);
-    return null;
-  }
-  // Refresh LRU recency
-  decompositionCache.delete(key);
-  decompositionCache.set(key, hit);
-  return hit;
-}
-
-function writeToCache(key: string, entry: CachedDecompositionEntry): void {
-  if (decompositionCache.has(key)) {
-    decompositionCache.delete(key);
-  }
-  decompositionCache.set(key, entry);
-  if (decompositionCache.size > MAX_CACHE_ENTRIES) {
-    const oldestKey = decompositionCache.keys().next().value;
-    if (oldestKey) decompositionCache.delete(oldestKey);
-  }
-}
+export const AI_MAX_OUTPUT_TOKENS = 4096;
 
 export function getServerAiStatus(): ServerAiStatus {
   const envProvider = (
-    process.env.AI_PROVIDER || "gemini"
+    process.env.AI_PROVIDER || "demo"
   ).toLowerCase() as AiProviderId;
 
   if (envProvider === "demo") {
@@ -148,29 +91,11 @@ export function getServerAiStatus(): ServerAiStatus {
     };
   }
 
-  if (process.env.GEMINI_API_KEY) {
+  if (envProvider === "gemini" && process.env.GEMINI_API_KEY) {
     return {
       configuredProvider: "gemini",
       hasServerKey: true,
       defaultModel: process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL,
-    };
-  }
-
-  // Fallback check if any key exists even if AI_PROVIDER was left default
-  if (process.env.OPENAI_API_KEY) {
-    return {
-      configuredProvider: "openai",
-      hasServerKey: true,
-      defaultModel: process.env.OPENAI_MODEL || "gpt-4o-mini",
-    };
-  }
-
-  if (process.env.OPENROUTER_API_KEY) {
-    return {
-      configuredProvider: "openrouter",
-      hasServerKey: true,
-      defaultModel:
-        process.env.OPENROUTER_MODEL || "google/gemini-2.5-flash",
     };
   }
 
@@ -214,10 +139,7 @@ function combineSignalWithTimeout(
 ): AbortSignal {
   const timeoutSignal = AbortSignal.timeout(timeoutMs);
   if (!signal) return timeoutSignal;
-  if (typeof AbortSignal.any === "function") {
-    return AbortSignal.any([signal, timeoutSignal]);
-  }
-  return signal;
+  return AbortSignal.any([signal, timeoutSignal]);
 }
 
 async function callGeminiOnce(params: {
@@ -227,10 +149,10 @@ async function callGeminiOnce(params: {
   userPrompt: string;
   useThinkingConfig: boolean;
   signal?: AbortSignal;
-}): Promise<{ ok: boolean; status: number; text: string; errText: string }> {
+}): Promise<{ ok: boolean; status: number; text: string }> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
     params.model
-  )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+  )}:generateContent`;
 
   const thinkingConfig = params.useThinkingConfig
     ? buildGeminiThinkingConfig(params.model)
@@ -238,14 +160,15 @@ async function callGeminiOnce(params: {
 
   const generationConfig: Record<string, unknown> = {
     temperature: 0.2,
-    maxOutputTokens: 2048,
+    maxOutputTokens: AI_MAX_OUTPUT_TOKENS,
     responseMimeType: "application/json",
     ...(thinkingConfig ? { thinkingConfig } : {}),
   };
 
   const response = await fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    redirect: "error",
+    headers: { "Content-Type": "application/json", "x-goog-api-key": params.apiKey },
     body: JSON.stringify({
       system_instruction: {
         parts: [{ text: params.systemPrompt }],
@@ -262,21 +185,27 @@ async function callGeminiOnce(params: {
   });
 
   if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    return { ok: false, status: response.status, text: "", errText };
+    void response.body?.cancel().catch(() => undefined);
+    return { ok: false, status: response.status, text: "" };
   }
 
-  const data = (await response.json()) as {
+  const data = (await upstreamJson(response)) as {
     candidates?: Array<{
       content?: { parts?: Array<{ text?: string; thought?: boolean }> };
     }>;
   };
   const parts = data.candidates?.[0]?.content?.parts ?? [];
+  const visibleText = parts
+    .filter((p) => !p.thought && typeof p.text === "string")
+    .map((p) => p.text)
+    .join("");
   const text =
-    parts.find((p) => !p.thought && typeof p.text === "string")?.text ??
-    parts.find((p) => typeof p.text === "string")?.text ??
-    "";
-  return { ok: true, status: response.status, text, errText: "" };
+    visibleText ||
+    parts
+      .filter((p) => typeof p.text === "string")
+      .map((p) => p.text)
+      .join("");
+  return { ok: true, status: response.status, text };
 }
 
 async function callGemini(params: {
@@ -287,33 +216,15 @@ async function callGemini(params: {
   signal?: AbortSignal;
 }): Promise<{ text: string; usedModel: string }> {
   let attempt = await callGeminiOnce({ ...params, useThinkingConfig: true });
-  let usedModel = params.model;
+  const usedModel = params.model;
 
   // If a custom/future model rejects thinkingConfig with HTTP 400, retry once without it.
   if (!attempt.ok && attempt.status === 400) {
     attempt = await callGeminiOnce({ ...params, useThinkingConfig: false });
   }
 
-  if (
-    !attempt.ok &&
-    (attempt.status === 404 ||
-      attempt.status === 429 ||
-      attempt.status === 500 ||
-      attempt.status === 503) &&
-    params.model !== FALLBACK_GEMINI_MODEL
-  ) {
-    attempt = await callGeminiOnce({
-      ...params,
-      model: FALLBACK_GEMINI_MODEL,
-      useThinkingConfig: true,
-    });
-    usedModel = FALLBACK_GEMINI_MODEL;
-  }
-
   if (!attempt.ok) {
-    throw new Error(
-      `Gemini API lỗi (${attempt.status}): ${attempt.errText.slice(0, 180)}`
-    );
+    throw new ApiError(attempt.status === 429 ? 429 : 502, "Dịch vụ AI hiện không khả dụng.", attempt.status === 429 ? "RATE_LIMITED" : undefined);
   }
   if (!attempt.text) {
     throw new Error("Gemini API không trả về nội dung JSON.");
@@ -332,6 +243,7 @@ async function callOpenAICompatible(params: {
 }): Promise<string> {
   const response = await fetch(params.endpoint, {
     method: "POST",
+    redirect: "error",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${params.apiKey}`,
@@ -340,7 +252,7 @@ async function callOpenAICompatible(params: {
     body: JSON.stringify({
       model: params.model,
       temperature: 0.2,
-      max_tokens: 2048,
+      max_tokens: AI_MAX_OUTPUT_TOKENS,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: params.systemPrompt },
@@ -350,12 +262,8 @@ async function callOpenAICompatible(params: {
     signal: combineSignalWithTimeout(params.signal, 30000),
   });
 
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    throw new Error(`AI API lỗi (${response.status}): ${errText.slice(0, 180)}`);
-  }
 
-  const data = (await response.json()) as {
+  const data = (await upstreamJson(response)) as {
     choices?: Array<{ message?: { content?: string } }>;
   };
   const text = data.choices?.[0]?.message?.content;
@@ -371,16 +279,16 @@ export async function decomposeDish(params: {
   extraNotes?: string;
   forceDemo?: boolean;
   skipCache?: boolean;
-  customCredentials?: CustomAiCredentials;
+  consent?: boolean;
   signal?: AbortSignal;
 }): Promise<{
   decomposition: RawDishDecomposition;
   sourceMode: "live_ai" | "demo_offline";
   providerLabel: string;
 }> {
-  if (params.forceDemo) {
+  if (params.forceDemo || params.consent !== true) {
     const matched = findDemoDishDecomposition(params.dishName, params.servings);
-    if (!matched) {
+    if (!matched?.exactMatch || params.extraNotes?.trim()) {
       throw new OfflineDemoUnmatchedError({
         dishName: params.dishName.trim(),
         suggestedDishes: getDemoSuggestions(params.dishName),
@@ -394,66 +302,13 @@ export async function decomposeDish(params: {
     };
   }
 
-  // Resolve provider + key: optional BYOK header overrides server env
-  let provider: AiProviderId = "demo";
-  let apiKey = "";
-  let model = "";
-
-  if (
-    params.customCredentials?.apiKey &&
-    params.customCredentials.provider &&
-    params.customCredentials.provider !== "demo"
-  ) {
-    provider = params.customCredentials.provider;
-    apiKey = params.customCredentials.apiKey.trim();
-    model =
-      params.customCredentials.model?.trim() ||
-      (provider === "gemini"
-        ? DEFAULT_GEMINI_MODEL
-        : provider === "openai"
-          ? "gpt-4o-mini"
-          : "google/gemini-2.5-flash");
-  } else {
-    const serverStatus = getServerAiStatus();
-    provider = serverStatus.configuredProvider;
-    model = serverStatus.defaultModel;
-    if (provider === "gemini") apiKey = process.env.GEMINI_API_KEY || "";
-    if (provider === "openai") apiKey = process.env.OPENAI_API_KEY || "";
-    if (provider === "openrouter") apiKey = process.env.OPENROUTER_API_KEY || "";
-  }
-
-  if (provider === "demo" || !apiKey) {
-    const matched = findDemoDishDecomposition(params.dishName, params.servings);
-    if (!matched) {
-      throw new OfflineDemoUnmatchedError({
-        dishName: params.dishName.trim(),
-        suggestedDishes: getDemoSuggestions(params.dishName),
-        looksLikePackagedProduct: detectLikelyPackagedProduct(params.dishName),
-      });
-    }
-    return {
-      decomposition: matched.decomposition,
-      sourceMode: "demo_offline",
-      providerLabel: `Demo Offline (${CURATED_DEMO_COUNT} món & đồ uống chuẩn)`,
-    };
-  }
-
-  const cacheKey = getCacheKey({
-    provider,
-    model,
-    dishName: params.dishName,
-    servings: params.servings,
-    extraNotes: params.extraNotes,
-  });
-  if (!params.skipCache) {
-    const cached = readFromCache(cacheKey);
-    if (cached) {
-      return {
-        decomposition: cached.decomposition,
-        sourceMode: "live_ai",
-        providerLabel: cached.providerLabel,
-      };
-    }
+  const { configuredProvider: provider, defaultModel: model } = getServerAiStatus();
+  const apiKey = provider === "gemini" ? process.env.GEMINI_API_KEY
+    : provider === "openai" ? process.env.OPENAI_API_KEY
+    : provider === "openrouter" ? process.env.OPENROUTER_API_KEY
+    : undefined;
+  if (!apiKey || provider === "demo") {
+    throw new ApiError(422, "Máy chủ chưa bật phân tích AI.");
   }
 
   const systemPrompt = buildDecomposerSystemPrompt();
@@ -495,48 +350,50 @@ export async function decomposeDish(params: {
         systemPrompt,
         userPrompt,
         extraHeaders: {
-          "HTTP-Referer": "https://nutrixcel.vercel.app",
-          "X-Title": "NutriXcel Clinical Ingredient Guardrail",
+          "X-Title": "NutriXcel",
         },
         signal: params.signal,
       });
       providerLabel = `OpenRouter (${model})`;
     }
   } catch (upstreamError) {
-    // Re-throw user cancellation immediately
-    if (
-      params.signal?.aborted ||
-      (upstreamError instanceof Error && upstreamError.name === "AbortError")
-    ) {
+    if (params.signal?.aborted) {
       throw upstreamError;
     }
-    // If upstream AI has transient overload (503/429/timeout) AND we have an exact curated match, serve it cleanly.
-    const curatedFallback = findDemoDishDecomposition(
-      params.dishName,
-      params.servings
-    );
-    if (curatedFallback) {
-      return {
-        decomposition: curatedFallback.decomposition,
-        sourceMode: "demo_offline",
-        providerLabel: "Kho chuẩn dự phòng (AI tạm bận)",
-      };
+    if (!params.extraNotes?.trim()) {
+      const fallback = findDemoDishDecomposition(params.dishName, params.servings);
+      if (fallback?.exactMatch) {
+        return {
+          decomposition: fallback.decomposition,
+          sourceMode: "demo_offline",
+          providerLabel: "Kho chuẩn dự phòng (AI tạm bận)",
+        };
+      }
     }
-    throw upstreamError;
+    if (upstreamError instanceof ApiError) throw upstreamError;
+    throw new ApiError(502, "Dịch vụ AI hiện không khả dụng.");
   }
 
-  const parsedJson = JSON.parse(extractJsonString(rawText));
-  const validated = RawDishDecompositionSchema.parse(parsedJson);
+  let validated: RawDishDecomposition;
+  try {
+    const parsedJson = JSON.parse(extractJsonString(rawText));
+    validated = RawDishDecompositionSchema.parse(parsedJson);
+  } catch {
+    throw new ApiError(502, "Phản hồi AI không đúng định dạng dữ liệu.");
+  }
 
   if (validated.itemType === "non_food") {
-    throw new NonFoodInputError(params.dishName.trim(), validated.rejectionReason);
+    throw new NonFoodInputError(
+      params.dishName.trim(),
+      validated.rejectionReason,
+      validated.rejectionReasonEn
+    );
   }
 
-  writeToCache(cacheKey, {
-    decomposition: validated,
-    providerLabel,
-    createdAt: Date.now(),
-  });
+  // Never retain live free text or results in a shared server cache.
+  if (validated.servings !== params.servings) {
+    throw new ApiError(502, "Kết quả AI không khớp số khẩu phần.");
+  }
 
   return {
     decomposition: validated,

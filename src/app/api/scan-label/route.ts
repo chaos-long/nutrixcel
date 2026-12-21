@@ -1,73 +1,126 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
+import sharp from "sharp";
 import { z } from "zod";
 import { getServerAiStatus, type AiProviderId } from "@/lib/ai/providers";
 import type { LabelNutritionPer100g } from "@/lib/medical/label-scanner";
+import { ApiError, apiFailure, apiResponse, assertRequestHeaders, assertExpectedProvider, boundedJson, createRateLimiter, upstreamJson } from "@/lib/server/api";
+
+const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+const MAX_PIXELS = 12_000_000;
+const MAX_BODY_BYTES = Math.ceil(MAX_IMAGE_BYTES / 3) * 4 + 2048;
+const requests = createRateLimiter(20, 60000, 2);
+
+const nutrient = (max: number) => z.number().finite().min(0).max(max).nullish().transform(v => v ?? undefined);
+const NutritionSchema = z.object({
+  caloriesKcal: nutrient(1000),
+  sodiumMg: nutrient(100_000),
+  sugarG: nutrient(100),
+  saturatedFatG: nutrient(100),
+});
+const LabelSchema = z.object({
+  productName: z.string().trim().max(500).optional().default(""),
+  ingredientsText: z.string().max(16000),
+  nutritionPer100g: NutritionSchema.nullish().transform(v => v ?? undefined),
+});
+const ProductSchema = z.object({
+  status: z.number(),
+  product: z.object({
+    product_name: z.string().max(500).optional(),
+    product_name_vi: z.string().max(500).optional(),
+    brands: z.string().max(500).optional(),
+    ingredients_text: z.string().max(16000).optional(),
+    ingredients_text_vi: z.string().max(16000).optional(),
+    nutriments: z.object({
+      "energy-kcal_100g": nutrient(1000),
+      "sodium_100g": nutrient(100),
+      "salt_100g": nutrient(100),
+      "sugars_100g": nutrient(100),
+      "saturated-fat_100g": nutrient(100),
+    }).optional(),
+  }).optional(),
+});
+
+async function sanitizeImage(dataUrl: string): Promise<string> {
+  const match = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(dataUrl);
+  if (!match) throw new ApiError(400, "Chỉ hỗ trợ ảnh PNG, JPEG hoặc WebP hợp lệ.");
+  const bytes = Buffer.from(match[2], "base64");
+  if (bytes.length > MAX_IMAGE_BYTES) throw new ApiError(413, "Ảnh vượt quá 4 MiB.");
+  if (bytes.toString("base64") !== match[2]) throw new ApiError(400, "Ảnh base64 không hợp lệ.");
+
+  try {
+    const image = sharp(bytes, { limitInputPixels: MAX_PIXELS, failOn: "warning" });
+    const metadata = await image.metadata();
+    if (metadata.format !== match[1] || !metadata.width || !metadata.height ||
+        metadata.width * metadata.height > MAX_PIXELS || (metadata.pages ?? 1) !== 1) {
+      throw new Error("Invalid image.");
+    }
+    const sanitized = await image.rotate().resize({ width: 2048, height: 2048, fit: "inside", withoutEnlargement: true })
+      .flatten({ background: "#ffffff" }).jpeg({ quality: 85 }).toBuffer();
+    if (sanitized.length > MAX_IMAGE_BYTES) throw new Error("Invalid size.");
+    return `data:image/jpeg;base64,${sanitized.toString("base64")}`;
+  } catch {
+    throw new ApiError(400, "Ảnh không hợp lệ hoặc kích thước ảnh quá lớn.");
+  }
+}
 
 const ScanLabelRequestSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("barcode"),
+    consent: z.literal(true),
     barcode: z.string().trim().regex(/^\d{8,14}$/, "Mã vạch phải gồm 8–14 chữ số."),
-  }),
+  }).strict(),
   z.object({
     mode: z.literal("image"),
+    consent: z.literal(true),
     imageDataUrl: z
       .string()
-      .startsWith("data:image/", "Vui lòng tải lên tệp ảnh hợp lệ."),
-  }),
+      .startsWith("data:image/", "Vui lòng tải lên tệp ảnh hợp lệ.").max(MAX_BODY_BYTES),
+  }).strict(),
 ]);
 
-async function lookupOpenFoodFacts(barcode: string) {
+async function lookupOpenFoodFacts(barcode: string, signal: AbortSignal) {
   const url = `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(
     barcode
   )}.json?fields=product_name,product_name_vi,brands,ingredients_text,ingredients_text_vi,nutriments`;
 
   const res = await fetch(url, {
+    redirect: "error",
     headers: {
-      "User-Agent": "NutriXcel/3.0 (https://nutrixcel.vercel.app)",
+      "User-Agent": "NutriXcel/2.0 (https://github.com/chaos-long/nutrixcel)",
     },
-    signal: AbortSignal.timeout(10000),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
   });
 
-  if (!res.ok) {
-    throw new Error("Không kết nối được tới cơ sở dữ liệu mã vạch Open Food Facts.");
+  if (res.status === 404) {
+    void res.body?.cancel().catch(() => undefined);
+    return null;
   }
-
-  const data = (await res.json()) as {
-    status?: number;
-    product?: {
-      product_name?: string;
-      product_name_vi?: string;
-      brands?: string;
-      ingredients_text?: string;
-      ingredients_text_vi?: string;
-      nutriments?: Record<string, number | undefined>;
-    };
-  };
+  const data = ProductSchema.parse(await upstreamJson(res));
 
   if (data.status !== 1 || !data.product) {
     return null;
   }
 
   const p = data.product;
-  const nut = p.nutriments ?? {};
+  const nut = p.nutriments;
   const nutritionPer100g: LabelNutritionPer100g = {
     caloriesKcal:
-      typeof nut["energy-kcal_100g"] === "number"
-        ? Math.round(nut["energy-kcal_100g"])
+      typeof nut?.["energy-kcal_100g"] === "number"
+        ? Math.round(nut?.["energy-kcal_100g"])
         : undefined,
     sodiumMg:
-      typeof nut["sodium_100g"] === "number"
-        ? Math.round(nut["sodium_100g"] * 1000)
-        : typeof nut["salt_100g"] === "number"
-          ? Math.round(nut["salt_100g"] * 400)
+      typeof nut?.["sodium_100g"] === "number"
+        ? Math.round(nut?.["sodium_100g"] * 1000)
+        : typeof nut?.["salt_100g"] === "number"
+          ? Math.round(nut?.["salt_100g"] * 400)
           : undefined,
     sugarG:
-      typeof nut["sugars_100g"] === "number"
-        ? Math.round(nut["sugars_100g"] * 10) / 10
+      typeof nut?.["sugars_100g"] === "number"
+        ? Math.round(nut?.["sugars_100g"] * 10) / 10
         : undefined,
     saturatedFatG:
-      typeof nut["saturated-fat_100g"] === "number"
-        ? Math.round(nut["saturated-fat_100g"] * 10) / 10
+      typeof nut?.["saturated-fat_100g"] === "number"
+        ? Math.round(nut?.["saturated-fat_100g"] * 10) / 10
         : undefined,
   };
 
@@ -87,6 +140,7 @@ async function extractLabelFromImage(params: {
   provider: AiProviderId;
   apiKey: string;
   model: string;
+  signal: AbortSignal;
 }) {
   const prompt = `Đọc ảnh nhãn thành phần thực phẩm này và trả về DUY NHẤT một JSON hợp lệ theo mẫu:
 {
@@ -112,10 +166,11 @@ async function extractLabelFromImage(params: {
   if (params.provider === "gemini") {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       params.model
-    )}:generateContent?key=${encodeURIComponent(params.apiKey)}`;
+    )}:generateContent`;
     const res = await fetch(url, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      redirect: "error",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": params.apiKey },
       body: JSON.stringify({
         contents: [
           {
@@ -131,10 +186,9 @@ async function extractLabelFromImage(params: {
           responseMimeType: "application/json",
         },
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.any([params.signal, AbortSignal.timeout(30000)]),
     });
-    if (!res.ok) throw new Error(`Gemini Vision lỗi (${res.status}).`);
-    const data = (await res.json()) as {
+    const data = (await upstreamJson(res)) as {
       candidates?: Array<{
         content?: { parts?: Array<{ text?: string; thought?: boolean }> };
       }>;
@@ -151,6 +205,7 @@ async function extractLabelFromImage(params: {
         : "https://api.openai.com/v1/chat/completions";
     const res = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${params.apiKey}`,
@@ -168,10 +223,9 @@ async function extractLabelFromImage(params: {
           },
         ],
       }),
-      signal: AbortSignal.timeout(30000),
+      signal: AbortSignal.any([params.signal, AbortSignal.timeout(30000)]),
     });
-    if (!res.ok) throw new Error(`Vision API lỗi (${res.status}).`);
-    const data = (await res.json()) as {
+    const data = (await upstreamJson(res)) as {
       choices?: Array<{ message?: { content?: string } }>;
     };
     rawText = data.choices?.[0]?.message?.content || "";
@@ -179,13 +233,9 @@ async function extractLabelFromImage(params: {
 
   const first = rawText.indexOf("{");
   const last = rawText.lastIndexOf("}");
-  const parsed = JSON.parse(
+  const parsed = LabelSchema.parse(JSON.parse(
     first !== -1 && last > first ? rawText.slice(first, last + 1) : rawText
-  ) as {
-    productName?: string;
-    ingredientsText?: string;
-    nutritionPer100g?: LabelNutritionPer100g;
-  };
+  ));
 
   return {
     productName: parsed.productName || "Sản phẩm chụp nhãn",
@@ -195,81 +245,40 @@ async function extractLabelFromImage(params: {
 }
 
 export async function POST(request: NextRequest) {
+  let release: (() => void) | undefined;
   try {
-    const body = await request.json();
-    const parsed = ScanLabelRequestSchema.safeParse(body);
+    assertRequestHeaders(request);
+    // Limit in-flight work before parsing any candidate upload.
+    release = requests.acquire();
+    const parsed = ScanLabelRequestSchema.safeParse(await boundedJson(request, MAX_BODY_BYTES));
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message || "Dữ liệu không hợp lệ." },
-        { status: 400 }
-      );
+      return apiResponse({ error: "Dữ liệu không hợp lệ hoặc chưa đồng ý gửi ra ngoài." }, 400);
     }
 
     if (parsed.data.mode === "barcode") {
-      const product = await lookupOpenFoodFacts(parsed.data.barcode);
+      const product = await lookupOpenFoodFacts(parsed.data.barcode, request.signal);
       if (!product) {
-        return NextResponse.json(
-          {
-            error:
-              "Chưa có dữ liệu cho mã vạch này trong Open Food Facts. Bạn có thể chuyển sang tab chụp ảnh nhãn hoặc dán thành phần trực tiếp.",
-          },
-          { status: 404 }
-        );
+        return apiResponse({ error: "Chưa có dữ liệu mã vạch này. Hãy nhập thành phần trực tiếp." }, 404);
       }
-      return NextResponse.json(product, { status: 200 });
+      return apiResponse(product);
     }
 
-    // Image Vision OCR mode
-    const customProvider = request.headers.get("x-custom-ai-provider") as
-      | AiProviderId
-      | null;
-    const customApiKey = request.headers.get("x-custom-ai-key") || "";
-    const customModel = request.headers.get("x-custom-ai-model") || "";
-
-    let provider: AiProviderId = "demo";
-    let apiKey = "";
-    let model = "";
-
-    if (customProvider && customProvider !== "demo" && customApiKey) {
-      provider = customProvider;
-      apiKey = customApiKey;
-      model =
-        customModel ||
-        (provider === "gemini"
-          ? "gemini-3.5-flash-lite"
-          : provider === "openai"
-            ? "gpt-4o-mini"
-            : "google/gemini-2.5-flash");
-    } else {
-      const status = getServerAiStatus();
-      provider = status.configuredProvider;
-      model = status.defaultModel;
-      if (provider === "gemini") apiKey = process.env.GEMINI_API_KEY || "";
-      if (provider === "openai") apiKey = process.env.OPENAI_API_KEY || "";
-      if (provider === "openrouter")
-        apiKey = process.env.OPENROUTER_API_KEY || "";
-    }
-
+    const { configuredProvider: provider, defaultModel: model } = getServerAiStatus();
+    const apiKey = provider === "gemini" ? process.env.GEMINI_API_KEY
+      : provider === "openai" ? process.env.OPENAI_API_KEY
+      : provider === "openrouter" ? process.env.OPENROUTER_API_KEY
+      : undefined;
     if (provider === "demo" || !apiKey) {
-      return NextResponse.json(
-        {
-          error:
-            "Tính năng đọc ảnh nhãn tự động cần cấu hình GEMINI_API_KEY (miễn phí) trong .env.local hoặc mục Cài đặt AI. Bạn vẫn có thể dùng tab Dán thành phần / Nhãn mẫu VN ngay lập tức!",
-        },
-        { status: 422 }
-      );
+      return apiResponse({ error: "Máy chủ chưa bật đọc ảnh qua AI. Hãy nhập thành phần trực tiếp." }, 422);
     }
 
-    const extracted = await extractLabelFromImage({
-      imageDataUrl: parsed.data.imageDataUrl,
-      provider,
-      apiKey,
-      model,
-    });
-    return NextResponse.json(extracted, { status: 200 });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Không thể xử lý nhãn sản phẩm.";
-    return NextResponse.json({ error: message }, { status: 500 });
+    assertExpectedProvider(request, provider);
+    const imageDataUrl = await sanitizeImage(parsed.data.imageDataUrl);
+    const extracted = await extractLabelFromImage({ imageDataUrl, provider, apiKey, model, signal: request.signal });
+    return apiResponse(extracted);
+  } catch (error) {
+    return apiFailure(error);
+  } finally {
+    release?.();
   }
 }

@@ -1,3 +1,4 @@
+import type { Locale } from "@/lib/i18n/text";
 import type { NutrientTotals } from "./estimator";
 
 export type MealSlot = "breakfast" | "lunch" | "dinner" | "snack";
@@ -8,6 +9,17 @@ export const MEAL_SLOT_LABELS: Record<MealSlot, string> = {
   dinner: "Bữa tối",
   snack: "Bữa phụ",
 };
+
+const MEAL_SLOT_LABELS_EN: Record<MealSlot, string> = {
+  breakfast: "Breakfast",
+  lunch: "Lunch",
+  dinner: "Dinner",
+  snack: "Snack",
+};
+
+export function getMealSlotLabel(slot: MealSlot, locale: Locale): string {
+  return locale === "en" ? MEAL_SLOT_LABELS_EN[slot] : MEAL_SLOT_LABELS[slot];
+}
 
 export interface MealLogEntry {
   id: string;

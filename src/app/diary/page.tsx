@@ -8,13 +8,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { useHealthProfile } from "@/hooks/use-health-profile";
 import { findDemoDishDecomposition } from "@/lib/ai/demo-recipes";
-import { calculateBmiAndTdee } from "@/lib/health/bmi-tdee";
-import { CONDITIONS_MAP } from "@/lib/medical/conditions";
+import { calculateBmiAndTdee, hasAdultMeasurements } from "@/lib/health/bmi-tdee";
+import { useLocale } from "@/lib/i18n/locale";
+import { formatMemberDisplayName } from "@/lib/i18n/presentation";
+import { translateDomainText } from "@/lib/i18n/text";
 import { runMedicalGuardrail } from "@/lib/medical/guardrail-engine";
-import { MEDICATIONS_MAP } from "@/lib/medical/medications";
 import {
+  getMealSlotLabel,
   getTodayDateKey,
-  MEAL_SLOT_LABELS,
   summarizeLast7Days,
   sumMealNutrients,
   type MealSlot,
@@ -35,6 +36,7 @@ const QUICK_LOG_DISHES = [
 ];
 
 export default function DiaryPage() {
+  const { locale, t } = useLocale();
   const { profile, logMeal, deleteMealLog } = useHealthProfile();
   const [selectedMemberId, setSelectedMemberId] = React.useState(
     profile.activeMemberIds[0] || profile.members[0]?.id || "self"
@@ -72,18 +74,18 @@ export default function DiaryPage() {
 
   const bmiData = React.useMemo(() => {
     const b = profile.biometrics;
-    if (b.age >= 5 && b.weightKg >= 20 && b.heightCm >= 100) {
+    if (member.id === "self" && hasAdultMeasurements(b)) {
       return calculateBmiAndTdee(b);
     }
     return null;
-  }, [profile.biometrics]);
+  }, [profile.biometrics, member.id]);
 
   const limits = React.useMemo(
     () =>
       getDailyClinicalLimits({
         conditions: member.conditions,
         medications: member.medications,
-        suggestedCalories: bmiData?.suggestedDailyCalories ?? 1800,
+        suggestedCalories: bmiData?.tdee ?? 1800,
       }),
     [member.conditions, member.medications, bmiData]
   );
@@ -101,14 +103,12 @@ export default function DiaryPage() {
       providerLabel: "Demo",
     });
     const sim = estimateDishNutrition({
+      itemType: audited.itemType,
       ingredients: audited.ingredients,
       servings: audited.servings,
       acceptedSubstitutes: new Set(),
       activeConditions: member.conditions,
     });
-    const avoided = audited.ingredients
-      .filter((i) => i.severity === "blocked")
-      .map((i) => i.name);
 
     logMeal({
       dateKey: todayKey,
@@ -116,67 +116,81 @@ export default function DiaryPage() {
       memberId: member.id,
       dishName: audited.dishName,
       servings: 1,
-      nutrients: sim.perServingAdapted,
-      avoidedBlockedNames: avoided,
+      nutrients: sim.perServingOriginal,
+      avoidedBlockedNames: [],
     });
-    toast.success(`Đã ghi "${audited.dishName}" vào ${MEAL_SLOT_LABELS[slot].toLowerCase()}.`);
+    const displayDish = translateDomainText(audited.dishName, locale);
+    const slotLabel = getMealSlotLabel(slot, locale).toLowerCase();
+    toast.success(
+      t(
+        `Đã ghi "${audited.dishName}" vào ${slotLabel}.`,
+        `Logged "${displayDish}" for ${slotLabel}.`
+      )
+    );
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10 space-y-8">
-      {/* Print-only Clinical Report Header */}
-      <div className="hidden print:block border-b border-neutral-300 pb-4 mb-6">
-        <div className="flex items-baseline justify-between">
-          <h1 className="text-xl font-bold text-neutral-900">
-            NUTRIXCEL — PHIẾU THEO DÕI DINH DƯỠNG LÂM SÀNG (7 NGÀY)
-          </h1>
-          <span className="text-xs text-neutral-500">Ngày xuất: {todayKey}</span>
-        </div>
-        <p className="mt-1 text-xs text-neutral-700">
-          Thành viên: <strong>{member.name}</strong>
-          {bmiData ? ` · BMI: ${bmiData.bmi} (${bmiData.asianCategory.label})` : ""}
+    <div className="nx-wrap space-y-6 py-6 sm:py-8">
+      <section className="hidden print:block">
+        <h1 className="text-xl font-bold">
+          {t("NutriXcel · Nhật ký dinh dưỡng 7 ngày", "NutriXcel · 7-day nutrition diary")}
+        </h1>
+        <p className="my-3 text-sm">
+          {t(
+            "Tổng ước tính theo ngày từ các bữa đã ghi. Dấu gạch ngang là ngày chưa ghi bữa nào.",
+            "Estimated daily totals from logged meals. A dash indicates no meals were logged."
+          )}
         </p>
-        <p className="text-xs text-neutral-700">
-          Bệnh nền:{" "}
-          {member.conditions.length > 0
-            ? member.conditions.map((c) => CONDITIONS_MAP[c].name).join(", ")
-            : "Không"}{" "}
-          · Thuốc kê đơn:{" "}
-          {member.medications.length > 0
-            ? member.medications.map((m) => MEDICATIONS_MAP[m].name).join(", ")
-            : "Không"}
-        </p>
-      </div>
+        <table className="w-full text-right text-xs tabular-nums">
+          <thead><tr>
+            <th scope="col" className="text-left">{t("Ngày", "Date")}</th>
+            {Object.entries(METRIC_META).map(([key, meta]) => (
+              <th key={key} scope="col" className="p-2">
+                {translateDomainText(meta.shortLabel, locale)} ({meta.unit})
+              </th>
+            ))}
+          </tr></thead>
+          <tbody>{summary7d.days.map(day => (
+            <tr key={day.dateKey} className="border-t">
+              <th scope="row" className="text-left">{day.dateKey}</th>
+              {(Object.keys(METRIC_META) as ClinicalMetricKey[]).map(key => (
+                <td key={key} className="p-2">{day.meals.length ? day.totals[key] : "—"}</td>
+              ))}
+            </tr>
+          ))}</tbody>
+        </table>
+      </section>
 
       {/* Screen Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between print:hidden">
-        <div className="space-y-1">
-          <h1 className="text-2xl sm:text-3xl font-bold text-neutral-900">
-            Ngân sách dinh dưỡng ngày &amp; Báo cáo tái khám
+      <header className="flex flex-col gap-4 border-t-2 border-foreground pt-4 sm:flex-row sm:items-end sm:justify-between print:hidden">
+        <div className="space-y-1.5">
+          <h1 className="nx-title text-foreground">
+            {t("Nhật ký dinh dưỡng", "Nutrition diary")}
           </h1>
-          <p className="text-sm text-neutral-500">
-            Theo dõi tổng Natri, Đường, Kali, Purin cộng dồn trong ngày theo
-            đúng trần bệnh nền — xuất báo cáo 7 ngày mang đi khám bác sĩ.
+          <p className="max-w-lg text-sm leading-6 text-muted-foreground">
+            {t(
+              "Các số liệu là ước tính. Bản in chỉ gồm tổng theo ngày trong 7 ngày gần nhất.",
+              "All values are estimates. Printouts include only daily totals from the last 7 days."
+            )}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
             size="sm"
             onClick={() => window.print()}
-            className="rounded-full"
           >
-            <Printer className="size-3.5" />
-            In / Lưu PDF tái khám
+            <Printer className="size-3.5" aria-hidden="true" />
+            {t("In / Lưu PDF", "Print / Save PDF")}
           </Button>
-          <Link href="/">
-            <Button size="sm" className="rounded-full">
-              <Plus className="size-3.5" />
-              Kiểm duyệt món mới
-            </Button>
-          </Link>
+          <Button asChild size="sm">
+            <Link href="/">
+              <Plus className="size-3.5" aria-hidden="true" />
+              {t("Kiểm tra món mới", "Check a dish")}
+            </Link>
+          </Button>
         </div>
       </header>
 
@@ -184,12 +198,13 @@ export default function DiaryPage() {
       {profile.members.length > 1 && (
         <div className="flex flex-wrap items-center gap-2 print:hidden">
           <span className="text-xs font-medium text-neutral-500">
-            Xem nhật ký của:
+            {t("Xem nhật ký của:", "Viewing diary for:")}
           </span>
           {profile.members.map((m) => (
             <button
               key={m.id}
               type="button"
+              aria-pressed={selectedMemberId === m.id}
               onClick={() => setSelectedMemberId(m.id)}
               className={cn(
                 "rounded-full px-3.5 py-1 text-xs font-semibold transition-colors cursor-pointer",
@@ -198,20 +213,20 @@ export default function DiaryPage() {
                   : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
               )}
             >
-              {m.name}
+              {formatMemberDisplayName(m, locale)}
             </button>
           ))}
         </div>
       )}
 
       {/* Section 1: Today's Clinical Budget Meters */}
-      <section className="space-y-3">
+      <section className="space-y-3 print:hidden">
         <div className="flex items-baseline justify-between">
           <h2 className="text-base font-bold text-neutral-900">
-            Hạn mức an toàn hôm nay ({todayKey})
+            {t(`Tổng ước tính hôm nay (${todayKey})`, `Estimated totals today (${todayKey})`)}
           </h2>
           <span className="text-xs text-neutral-400">
-            Trần tự động điều chỉnh theo bệnh nền &amp; thuốc của {member.name}
+            {t(`Mốc so sánh minh họa cho ${member.name}`, `Illustrative reference for ${formatMemberDisplayName(member, locale)}`)}
           </span>
         </div>
 
@@ -231,7 +246,7 @@ export default function DiaryPage() {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-neutral-700">
-                    {meta.label}
+                    {translateDomainText(meta.label, locale)}
                   </span>
                   <Badge
                     variant={over ? "blocked" : warn ? "caution" : "safe"}
@@ -249,22 +264,24 @@ export default function DiaryPage() {
                   </span>
                 </div>
 
-                <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-100">
+                <div className="h-1.5 w-full overflow-hidden bg-muted">
                   <div
                     className={cn(
-                      "h-full rounded-full transition-all",
+                      "h-full transition-all",
                       over
-                        ? "bg-red-500"
+                        ? "bg-blocked"
                         : warn
-                          ? "bg-amber-500"
-                          : "bg-emerald-500"
+                          ? "bg-caution"
+                          : "bg-primary"
                     )}
                     style={{ width: `${Math.min(100, pct)}%` }}
                   />
                 </div>
 
                 <p className="text-[11px] text-neutral-500">
-                  {limits.reasons[key]}
+                  {key === "caloriesKcal" && bmiData
+                    ? t("Theo TDEE ước tính", "Based on estimated TDEE")
+                    : t("Mốc giả định, cần đối chiếu với chuyên gia", "Illustrative reference; consult a clinician")}
                 </p>
               </div>
             );
@@ -273,20 +290,21 @@ export default function DiaryPage() {
       </section>
 
       {/* Section 2: Today's Logged Meals + Quick Demo Logging */}
-      <section className="grid gap-8 lg:grid-cols-[1fr_360px] items-start">
+      <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px] items-start print:hidden">
         <div className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 space-y-4">
           <div className="flex items-baseline justify-between">
             <h2 className="text-base font-bold text-neutral-900">
-              Các bữa đã ghi hôm nay ({todayMeals.length})
+              {t(`Các bữa đã ghi hôm nay (${todayMeals.length})`, `Meals logged today (${todayMeals.length})`)}
             </h2>
           </div>
 
           {todayMeals.length === 0 ? (
             <div className="rounded-xl bg-neutral-50 p-6 text-center space-y-3">
               <p className="text-sm text-neutral-600">
-                Chưa có bữa ăn nào được ghi hôm nay. Bạn có thể kiểm duyệt bất kỳ
-                món nào ở trang chủ rồi bấm <strong>Ghi vào bữa hôm nay</strong>,
-                hoặc bấm thử nhanh bên dưới:
+                {t(
+                  "Bạn chưa ghi bữa nào hôm nay. Ghi nhanh một phần theo công thức mẫu gốc hoặc kiểm tra món ở trang chủ.",
+                  "No meals logged today. Quick-log a sample serving or check a dish on the home page."
+                )}
               </p>
               <div className="flex flex-wrap justify-center gap-2 print:hidden">
                 {QUICK_LOG_DISHES.map((d) => (
@@ -296,7 +314,7 @@ export default function DiaryPage() {
                     onClick={() => handleQuickLogSample(d.name, d.slot)}
                     className="rounded-full border border-neutral-200 bg-white px-3 py-1.5 text-xs font-medium text-neutral-700 hover:border-neutral-400 hover:bg-neutral-50 cursor-pointer"
                   >
-                    + {MEAL_SLOT_LABELS[d.slot]}: {d.name}
+                    + {getMealSlotLabel(d.slot, locale)}: {translateDomainText(d.name, locale)}
                   </button>
                 ))}
               </div>
@@ -304,49 +322,53 @@ export default function DiaryPage() {
           ) : (
             <>
               <ul className="divide-y divide-neutral-100">
-                {todayMeals.map((entry) => (
-                  <li
-                    key={entry.id}
-                    className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
-                  >
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2">
-                        <Badge variant="secondary">
-                          {MEAL_SLOT_LABELS[entry.mealSlot]}
-                        </Badge>
-                        <span className="text-sm font-semibold text-neutral-900">
-                          {entry.dishName}
-                        </span>
-                      </div>
-                      <div className="flex flex-wrap gap-x-3 text-xs text-neutral-500 tabular-nums">
-                        <span>{entry.nutrients.caloriesKcal} kcal</span>
-                        <span>Natri {entry.nutrients.sodiumMg}mg</span>
-                        <span>Đường {entry.nutrients.addedSugarG}g</span>
-                        <span>Kali {entry.nutrients.potassiumMg}mg</span>
-                        <span>Purin {entry.nutrients.purineMg}mg</span>
-                      </div>
-                      {entry.avoidedBlockedNames.length > 0 && (
-                        <p className="text-[11px] text-emerald-700 font-medium">
-                          Đã tránh: {entry.avoidedBlockedNames.join(", ")}
-                        </p>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => deleteMealLog(entry.id)}
-                      className="self-start sm:self-center rounded-lg p-2 text-neutral-400 hover:bg-red-50 hover:text-red-600 cursor-pointer print:hidden"
-                      aria-label={`Xóa ${entry.dishName}`}
+                {todayMeals.map((entry) => {
+                  const displayDishName = translateDomainText(entry.dishName, locale);
+                  return (
+                    <li
+                      key={entry.id}
+                      className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <Trash2 className="size-4" />
-                    </button>
-                  </li>
-                ))}
+                      <div className="space-y-1">
+                        <div className="flex items-center gap-2">
+                          <Badge variant="secondary">
+                            {getMealSlotLabel(entry.mealSlot, locale)}
+                          </Badge>
+                          <span className="text-sm font-semibold text-neutral-900">
+                            {displayDishName}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-x-3 text-xs text-neutral-500 tabular-nums">
+                          <span>{entry.nutrients.caloriesKcal} kcal</span>
+                          <span>{t("Natri", "Sodium")} {entry.nutrients.sodiumMg}mg</span>
+                          <span>{t("Đường", "Sugar")} {entry.nutrients.addedSugarG}g</span>
+                          <span>{t("Kali", "Potassium")} {entry.nutrients.potassiumMg}mg</span>
+                          <span>{t("Purin", "Purine")} {entry.nutrients.purineMg}mg</span>
+                        </div>
+                        {entry.avoidedBlockedNames.length > 0 && (
+                          <p className="text-[11px] text-emerald-700 font-medium">
+                            {t("Loại khỏi mô phỏng", "Excluded in simulation")} ·{" "}
+                            {entry.avoidedBlockedNames.map(n => translateDomainText(n, locale)).join(", ")}
+                          </p>
+                        )}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => deleteMealLog(entry.id)}
+                        className="self-start sm:self-center rounded-lg p-2 text-neutral-400 hover:bg-red-50 hover:text-red-600 cursor-pointer print:hidden"
+                        aria-label={t(`Xóa ${entry.dishName}`, `Remove ${displayDishName}`)}
+                      >
+                        <Trash2 className="size-4" />
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
 
               <div className="flex flex-wrap items-center gap-1.5 border-t border-neutral-100 pt-3 print:hidden">
                 <span className="text-[11px] text-neutral-400 mr-1">
-                  Ghi nhanh thêm món:
+                  {t("Ghi nhanh một phần mẫu gốc", "Quick-log a sample serving")}
                 </span>
                 {QUICK_LOG_DISHES.map((d) => (
                   <button
@@ -355,7 +377,7 @@ export default function DiaryPage() {
                     onClick={() => handleQuickLogSample(d.name, d.slot)}
                     className="rounded-full bg-neutral-100 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:bg-neutral-200 cursor-pointer"
                   >
-                    + {d.name}
+                    + {translateDomainText(d.name, locale)}
                   </button>
                 ))}
               </div>
@@ -367,10 +389,10 @@ export default function DiaryPage() {
         <aside className="rounded-2xl border border-neutral-200/80 bg-white p-5 sm:p-6 space-y-5">
           <div>
             <h2 className="text-base font-bold text-neutral-900">
-              Tổng hợp 7 ngày gần nhất
+              {t("Tổng hợp 7 ngày gần nhất", "Last 7 days summary")}
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Dữ liệu tóm tắt dùng khi trao đổi với bác sĩ tái khám
+              {t("Trung bình chỉ tính các ngày đã ghi bữa.", "Averages include only days with logged meals.")}
             </p>
           </div>
 
@@ -378,10 +400,10 @@ export default function DiaryPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
               <span className="font-semibold text-neutral-700">
-                Biểu đồ Natri 7 ngày (mg)
+                {t("Biểu đồ Natri 7 ngày (mg)", "7-day sodium chart (mg)")}
               </span>
               <span className="text-[11px] text-neutral-400 tabular-nums">
-                Trần: {limits.sodiumMg}mg
+                {t("Mốc", "Ref")} {limits.sodiumMg} mg
               </span>
             </div>
 
@@ -396,7 +418,7 @@ export default function DiaryPage() {
                   <div
                     key={day.dateKey}
                     className="flex flex-col items-center gap-1 h-full justify-end"
-                    title={`${day.shortLabel}: ${day.totals.sodiumMg}mg Natri`}
+                    title={`${day.shortLabel}: ${day.totals.sodiumMg}mg ${t("Natri", "Sodium")}`}
                   >
                     <div className="w-full flex-1 flex items-end">
                       <div
@@ -427,33 +449,33 @@ export default function DiaryPage() {
 
           <dl className="space-y-2 border-t border-neutral-100 pt-4 text-xs tabular-nums">
             <div className="flex justify-between">
-              <dt className="text-neutral-500">Số ngày có ghi nhận</dt>
+              <dt className="text-neutral-500">{t("Số ngày có ghi nhận", "Logged days")}</dt>
               <dd className="font-semibold text-neutral-900">
-                {summary7d.activeDayCount} / 7 ngày
+                {summary7d.activeDayCount} / 7 {t("ngày", "days")}
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-neutral-500">TB Natri / ngày</dt>
+              <dt className="text-neutral-500">{t("TB Natri / ngày", "Avg. sodium / day")}</dt>
               <dd className="font-semibold text-neutral-900">
                 {summary7d.averages.sodiumMg} mg
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-neutral-500">TB Đường tự do / ngày</dt>
+              <dt className="text-neutral-500">{t("TB Đường tự do / ngày", "Avg. added sugar / day")}</dt>
               <dd className="font-semibold text-neutral-900">
                 {summary7d.averages.addedSugarG} g
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-neutral-500">TB Kali / ngày</dt>
+              <dt className="text-neutral-500">{t("TB Kali / ngày", "Avg. potassium / day")}</dt>
               <dd className="font-semibold text-neutral-900">
                 {summary7d.averages.potassiumMg} mg
               </dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-neutral-500">Nguyên liệu nguy hiểm đã tránh</dt>
+              <dt className="text-neutral-500">{t("Thành phần loại khỏi mô phỏng", "Items excluded in simulation")}</dt>
               <dd className="font-bold text-emerald-700">
-                {summary7d.totalAvoidedIngredients} lượt chặn
+                {summary7d.totalAvoidedIngredients} {t("lượt", "items")}
               </dd>
             </div>
           </dl>
